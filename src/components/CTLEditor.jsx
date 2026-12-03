@@ -168,11 +168,13 @@ function completionsAt(text, caretPos, { placeNames = [], transitionNames = [] }
   return { items: items.slice(0, 8), start: caretPos - partial.length };
 }
 
+// Quick local checks only; the backend parser decides what is well-formed.
+// A formula without a path quantifier is a state formula evaluated at M₀, and
+// `φ until ψ` is the documented short form of `exists path (φ) until (ψ)`.
+// eslint-disable-next-line no-unused-vars
 function validateFormula(text, t, dsl) {
   const trimmed = text.trim();
   if (!trimmed) return { valid: false, message: t('ctl.emptyFormula') };
-  const startsWithQuant = dsl.startRegex.test(trimmed);
-  if (!startsWithQuant) return { valid: false, message: t('ctl.mustStart', { forAll: dsl.forAll, exists: dsl.exists }) };
   const parens = (trimmed.match(/\(/g) || []).length === (trimmed.match(/\)/g) || []).length;
   if (!parens) return { valid: false, message: t('ctl.unbalanced') };
   return { valid: true, message: '' };
@@ -277,15 +279,18 @@ const CTLEditor = ({ filePath, onResult, placeNames, result, gate, embedded = fa
   const checkFormula = useCallback(async () => {
     const trimmed = formula.trim();
     const v = validateFormula(trimmed, t, dsl);
-    if (!v.valid) { addToast(v.message, 'warning'); return; }
+    // The verdict on screen must always belong to the formula in the editor:
+    // a query that is not run clears the previous verdict instead of leaving it.
+    if (!v.valid) { onResult(null); addToast(v.message, 'warning'); return; }
     if (!filePath) { addToast(t('ctl.selectFile'), 'warning'); return; }
-    if (blocked) return;
+    if (blocked) { onResult(null); if (gate?.reason) addToast(t(`gate.${gate.reason}.title`), 'warning'); return; }
     setLoading(true);
     try {
       const validationResult = await validateCtlFormula(filePath, trimmed, language);
       if (!validationResult.valid) {
         const message = validationMessage(validationResult, t);
         setValidation({ valid: false, message });
+        onResult(null);
         addToast(message, 'warning');
         return;
       }
@@ -297,7 +302,7 @@ const CTLEditor = ({ filePath, onResult, placeNames, result, gate, embedded = fa
     } finally {
       setLoading(false);
     }
-  }, [formula, filePath, onResult, addToast, t, dsl, language, blocked]);
+  }, [formula, filePath, onResult, addToast, t, dsl, language, blocked, gate]);
 
   const insertExample = useCallback((ex) => {
     setFormula(ex);

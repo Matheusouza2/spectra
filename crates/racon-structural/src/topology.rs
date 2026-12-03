@@ -218,8 +218,10 @@ impl StructuralAnalyzer {
                 .iter()
                 .map(|(_, w)| *w)
                 .collect();
-            outgoing.iter().copied().min().unwrap_or(0)
-                >= incoming.iter().copied().min().unwrap_or(0)
+            // Starke Def. 15.3 (INA manual, NBM): the minimum multiplicity of the arcs
+            // ending at p is not less than the maximum of those starting at p.
+            incoming.iter().copied().min().unwrap_or(0)
+                >= outgoing.iter().copied().max().unwrap_or(0)
         });
 
         if include_subclasses {

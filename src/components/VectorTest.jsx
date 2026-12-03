@@ -102,6 +102,7 @@ export default function VectorTest({ filePath }) {
             <div><dt>{t(`vtest.sub.${prefix}`)}</dt><dd><Yes value={result.sub} t={t} /></dd></div>
             <div><dt>{t(`vtest.sur.${prefix}`)}</dt><dd><Yes value={result.sur} t={t} /></dd></div>
           </dl>
+          {result.zero_vector && <p className="vt-note">{t('vtest.zeroVector')}</p>}
           {result.initial_value != null && <p className="vt-note">{t('vtest.initialValue', { value: result.initial_value })}</p>}
           <div className="vt-residual">
             <span className="vt-residual-title">{t(`vtest.residual.${prefix}`)}</span>

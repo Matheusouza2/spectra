@@ -81,6 +81,16 @@ export default function AnalysisOverview({ data, requiredProperties, pending = f
         <Verdict label={t('overview.live')} value={status3.live} pending={pending} settled={settled} />
         <Verdict label={t('overview.safe')} value={status3.safe} pending={pending} settled={settled} />
       </div>
+
+      {data?.import_notes?.length > 0 && (
+        <ul className="ao-import-notes" role="note" aria-label={t('overview.importNotes')}>
+          {data.import_notes.map((note) => (
+            <li key={note.code}>
+              {t(`overview.importNote.${note.code}`, { transitions: note.transitions.join(', ') })}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

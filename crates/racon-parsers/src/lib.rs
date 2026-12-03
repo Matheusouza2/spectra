@@ -8,6 +8,9 @@ pub mod pnml;
 pub mod pnt;
 
 // Re-export traits, implementations, and configs
-pub use mercury::{MercuryParseResult, MercuryParser, MercuryParserConfig, MercuryParserImpl};
+pub use mercury::{
+    ImportNote, MercuryImport, MercuryParseResult, MercuryParser, MercuryParserConfig,
+    MercuryParserImpl,
+};
 pub use pnml::{PnmlParser, PnmlParserConfig, PnmlParserImpl};
 pub use pnt::{petri_net_to_ina_string, PntParser, PntParserConfig, PntParserImpl};

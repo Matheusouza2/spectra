@@ -46,5 +46,11 @@
   "hideSetup": "Ocultar configuração",
   "showSetup": "Configurar",
   "statStates": "estados",
-  "statEdges": "arestas"
+  "statEdges": "arestas",
+  "elapsed": "Em execução há {seconds} s",
+  "activeLimits": "limites: {nodes} estados, {memory} MB (reduzido à RAM livre quando necessário)",
+  "cancel": "Cancelar",
+  "cancelling": "Cancelando…",
+  "cancelled": "Geração cancelada. Nada foi salvo; ajuste os limites ou o método e execute de novo.",
+  "depthHint": "Profundidade exibida / profundidade do grafo (disparos a partir de M₀)"
 }

@@ -38,6 +38,9 @@
 .cx-index { text-align: right; color: var(--text-muted); font-family: var(--font-mono); }
 .cx-seq { font-family: var(--font-mono); color: var(--text-main); overflow-wrap: anywhere; }
 .cx-len { color: var(--text-muted); white-space: nowrap; }
+.cx-item > details > summary .cx-states { grid-column: 2; grid-row: 2; }
+.cx-item > details > summary .cx-len { grid-column: 3; grid-row: 1; }
+.cx-states { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted); overflow-wrap: anywhere; }
 .cx-body { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) 0 var(--space-4) calc(2rem + var(--space-3)); }
 .cx-body h4 { font-size: 0.8125rem; font-weight: 600; color: var(--text-main); }
 .cx-meta { font-size: 0.8125rem; color: var(--text-secondary); }

@@ -1,0 +1,46 @@
+// 01 - Producer/consumer with a bounded buffer.
+// Approach: plain timed transitions, numeric delays, a capacity place
+// that bounds the buffer (complementary place `slots`).
+
+N = 4;              // buffer capacity
+produceTime = 2.0;
+consumeTime = 3.0;
+
+SPN ProducerConsumer {
+  place ready_to_produce( tokens = 1 );
+  place ready_to_deliver;
+  place buffer;
+  place slots( tokens = N );
+  place ready_to_consume( tokens = 1 );
+  place ready_to_take;
+
+  timedTransition produce(
+    inputs = [ready_to_produce],
+    outputs = [ready_to_deliver],
+    delay = produceTime
+  );
+
+  timedTransition deliver(
+    inputs = [ready_to_deliver, slots],
+    outputs = [ready_to_produce, buffer],
+    delay = 0.1
+  );
+
+  timedTransition take(
+    inputs = [ready_to_take, buffer],
+    outputs = [ready_to_consume, slots],
+    delay = 0.1
+  );
+
+  timedTransition consume(
+    inputs = [ready_to_consume],
+    outputs = [ready_to_take],
+    delay = consumeTime
+  );
+
+  metric occupancy = stationaryAnalysis( expression = "E{#buffer}" );
+}
+
+main {
+  println( "Mean buffer occupancy: " .. solve( ProducerConsumer, occupancy ) );
+}

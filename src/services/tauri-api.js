@@ -41,6 +41,8 @@ export const parseMercuryText = (script) =>
 export const checkCycleFairness = (filePath, nodes, transitions, config) =>
   invoke('check_cycle_fairness', { filePath, nodes, transitions, config });
 export const getAlgorithmCatalog = () => invoke('get_algorithm_catalog');
+/** Stops running state-space computations; they fail with a "cancelled" error. */
+export const cancelGraphGeneration = () => invoke('cancel_graph_generation');
 export const validateAnalysisConfig = (config) => invoke('validate_analysis_config', { config });
 export const getMinimalCoverabilitySet = (filePath, config) =>
   invoke('get_minimal_coverability_set', { filePath, config });

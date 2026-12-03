@@ -254,7 +254,7 @@ impl Tokenizer {
             "not" | "nao" | "não" | "never" | "!" => Some(Token::Not),
             "and" | "e" | "&" | "&&" => Some(Token::And),
             "or" | "ou" | "v" | "||" => Some(Token::Or),
-            "implies" | "se" | "whenever" | "if" => Some(Token::Implies),
+            "implies" | "implica" | "se" | "whenever" | "if" => Some(Token::Implies),
             "sempre" | "always" | "globally" | "invariantly" | "g" | "forever" => {
                 Some(Token::Globally)
             }

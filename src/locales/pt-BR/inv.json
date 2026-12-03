@@ -37,7 +37,12 @@
   "tsurDesc": "Contagens de disparo cujo efeito líquido na marcação nunca é negativo (C·x ≥ 0): repeti-las só pode acrescentar tokens.",
   "netEffect": "Efeito líquido",
   "noOneSide": "Nenhum além dos invariantes exatos listados acima: todo invariante unilateral encontrado tem resíduo zero, e já aparece lá.",
-  "basisSummary": "Base de todos os invariantes — {count} vetores (posto {rank})",
+  "basisSummary": "Base de todos os invariantes — {count} vetores (posto de C = {rank})",
   "basisDesc": "Esses vetores independentes geram todo invariante inteiro, inclusive combinações com entradas negativas que nenhum semiflow tem. Dimensão = tamanho − posto = {dimension}.",
-  "basisEmpty": "O único invariante é o vetor nulo."
+  "basisEmpty": "O único invariante é o vetor nulo.",
+  "copyLatex": "Copiar invariantes em LaTeX",
+  "copyLatexSuccess": "Invariantes copiados em LaTeX.",
+  "copyLatexFailed": "Não foi possível copiar os invariantes para a área de transferência.",
+  "basisSummaryOne": "Base de todos os invariantes — 1 vetor (posto de C = {rank})",
+  "constantHint": "y·M₀: a soma ponderada de tokens em M₀, mantida em toda marcação alcançável"
 }

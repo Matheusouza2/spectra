@@ -307,3 +307,6 @@ kbd {
 .ctl-states li b { font-family: var(--font-mono); font-weight: 600; color: var(--text-main); }
 .ctl-states li span { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-secondary); overflow-wrap: anywhere; white-space: pre-wrap; }
 .ctl-states-note { margin-top: var(--space-2); font-size: 0.75rem; color: var(--text-muted); }
+/* Lasso paths: the node the cycle returns to, and the closing node. */
+.ctl-trace-node.loop-entry { border-style: dashed; border-color: var(--accent-secondary); }
+.ctl-trace-graph .ctl-trace-node.end.loop { border-color: var(--accent-secondary); background: var(--bg-elevated); border-style: dashed; }

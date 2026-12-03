@@ -629,3 +629,24 @@ fn nonlinear_and_malformed_arithmetic_is_rejected() {
     assert_atomic_prop(&parse_ctl_query("P1 >= 3", &net).unwrap(), 1, ComparisonOp::Ge, 3);
     parse_ctl_query("-(P0 = 1)", &net).unwrap();
 }
+
+/// The precedence documented in the grammar guides and the editor reference.
+#[test]
+fn implies_is_loosest_and_temporal_binds_tighter_than_or() {
+    let net = make_test_net();
+    // Portuguese `implica` is an implication like `implies`.
+    assert!(matches!(
+        parse_ctl_query("P1 > 0 implica P2 > 0", &net).unwrap(),
+        CTLFormula::Implies(_, _)
+    ));
+    // `always A or B` is `(AG A) or B`, not `AG(A or B)`.
+    match parse_ctl_query("for all paths always P1 = 0 or P2 < 4", &net).unwrap() {
+        CTLFormula::Or(left, _) => assert!(matches!(*left, CTLFormula::AG(_))),
+        other => panic!("expected (AG …) or …, got {other:?}"),
+    }
+    // `A or B implies C` is `(A or B) implies C`.
+    match parse_ctl_query("P1 > 0 or P2 > 0 implies P1 = 0", &net).unwrap() {
+        CTLFormula::Implies(left, _) => assert!(matches!(*left, CTLFormula::Or(_, _))),
+        other => panic!("expected (… or …) implies …, got {other:?}"),
+    }
+}

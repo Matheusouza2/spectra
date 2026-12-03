@@ -55,5 +55,8 @@
   "reco.unknown": "Boundedness unknown: coverability decides it, so it is preselected.",
   "goal": "Goal",
   "method": "Method",
-  "defaultExploration": "Using {name} by default."
+  "defaultExploration": "Using {name} by default.",
+  "coverabilityBlocked": "Not valid for nets with inhibitor arcs or immediate transitions: Karp–Miller needs a monotone firing rule.",
+  "reco.extended": "Inhibitor arcs / immediate transitions: coverability does not apply, so the exact reachability graph is used. The run limits stop it if the state space is too large.",
+  "reco.extendedUnbounded": "This net is unbounded and has inhibitor arcs / immediate transitions: coverability does not apply and the exact graph is infinite. Exploration stops at the run limits and its results are partial."
 }

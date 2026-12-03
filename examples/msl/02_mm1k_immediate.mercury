@@ -1,0 +1,46 @@
+// 02 - M/M/1/K queue with immediate transitions.
+// Approach: immediate transitions (zero-time routing), an inhibitor arc that
+// drops arrivals when the queue is full, conflict resolved by `weight`.
+
+K = 5;
+arrivalTime = 1.5;
+serviceTime = 1.0;
+
+SPN Queue {
+  place generated;
+  place free( tokens = K );
+  place queue;
+
+  timedTransition arrive(
+    outputs = [generated],
+    delay = arrivalTime
+  );
+
+  // Arrival accepted while there is free room.
+  immediateTransition enter(
+    inputs = [generated, free],
+    outputs = [queue],
+    weight = 1
+  );
+
+  // Arrival lost: only enabled when `free` is empty.
+  immediateTransition loss(
+    inputs = [generated],
+    inhibitors = [free],
+    weight = 1
+  );
+
+  timedTransition service(
+    inputs = [queue],
+    outputs = [free],
+    delay = serviceTime
+  );
+
+  metric throughput = stationaryAnalysis( expression = "P{#queue>0}" );
+  metric lossProb   = stationaryAnalysis( expression = "P{#free=0}" );
+}
+
+main {
+  println( "Throughput: " .. solve( Queue, throughput ) / serviceTime );
+  println( "Loss probability: " .. solve( Queue, lossProb ) );
+}

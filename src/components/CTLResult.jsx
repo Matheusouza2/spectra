@@ -71,6 +71,7 @@ const CTLResult = ({ result, loading }) => {
               placeNames={ev.place_names}
               kind={result.witness ? 'witness' : 'counterexample'}
               infinite={ev.is_infinite}
+              cycleStart={ev.cycle_start}
             />
           )}
           {!(ev.steps?.length > 0) && (

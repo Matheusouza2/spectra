@@ -110,7 +110,9 @@ const AlgorithmPanel = ({ extended, disabled, onRun, children, bounded = null, r
   // Reachability needs a finite state space, so it is only recommended for bounded nets.
   // Unbounded or still-unknown boundedness -> coverability (Karp-Miller decides boundedness and always terminates).
   const boundedKnown = typeof bounded === 'boolean' ? bounded : null;
-  const recommended = boundedKnown === true ? 'reachability' : 'coverability';
+  // Inhibitors / immediate precedence break the monotonicity Karp-Miller needs, so for
+  // those nets exact exploration (stopped by the run limits) is the only valid goal.
+  const recommended = extended || boundedKnown === true ? 'reachability' : 'coverability';
   const [objective, setObjective] = useState(recommended);
   const [mode, setMode] = useState('manual');
   const [exploration, setExploration] = useState('reachability_bfs');
@@ -199,18 +201,20 @@ const AlgorithmPanel = ({ extended, disabled, onRun, children, bounded = null, r
       <h3>{t('algo.goal')}</h3>
       <div className="alg-row" role="radiogroup" aria-label={t('algo.objective')}>
         {OBJECTIVES.map((o) => {
-          const blocked = o.id === 'reachability' && boundedKnown === false;
+          const blocked = extended
+            ? o.id === 'coverability'
+            : o.id === 'reachability' && boundedKnown === false;
           return (
             <button key={o.id} type="button" role="radio" aria-checked={objective === o.id} disabled={blocked}
               className={`alg-seg ${objective === o.id ? 'is-on' : ''}`} onClick={() => setObjective(o.id)}
-              title={blocked ? t('algo.reachabilityBlocked') : t(o.hintKey)}>
+              title={blocked ? t(extended ? 'algo.coverabilityBlocked' : 'algo.reachabilityBlocked') : t(o.hintKey)}>
               {t(o.labelKey)}
               {o.id === recommended && <span className="alg-reco">{t('algo.recommended')}</span>}
             </button>
           );
         })}
       </div>
-      <p className="alg-reco-note">{t(boundedKnown === true ? 'algo.reco.bounded' : boundedKnown === false ? 'algo.reco.unbounded' : 'algo.reco.unknown')}</p>
+      <p className="alg-reco-note">{t(extended ? (boundedKnown === false ? 'algo.reco.extendedUnbounded' : 'algo.reco.extended') : boundedKnown === true ? 'algo.reco.bounded' : boundedKnown === false ? 'algo.reco.unbounded' : 'algo.reco.unknown')}</p>
       </div>
 
       <div className="alg-step">
@@ -297,9 +301,11 @@ const AlgorithmPanel = ({ extended, disabled, onRun, children, bounded = null, r
 
       {children}
 
-      <button className="gv-calc-btn alg-run" disabled={disabled || !valid || !effectiveId} onClick={run}>
-        {t('algo.run')}
-      </button>
+      <div className="alg-run-bar">
+        <button className="gv-calc-btn alg-run" disabled={disabled || !valid || !effectiveId} onClick={run}>
+          {t('algo.run')}
+        </button>
+      </div>
     </section>
   );
 };

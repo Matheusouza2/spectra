@@ -15,7 +15,7 @@ use racon_invariants::{
     state_equation_test, structural_boundedness_certificate, InequalityRelation, InvariantEngine,
     InvariantEngineImpl, p_invariant_basis, t_invariant_basis, StateEquationVerdict,
 };
-use racon_parsers::{MercuryParser, MercuryParserImpl, MercuryParserConfig, PntParser, PntParserImpl, PntParserConfig};
+use racon_parsers::{MercuryParserImpl, MercuryParserConfig, PntParser, PntParserImpl, PntParserConfig};
 use racon_reachability::{ReachabilityConfig, ReachabilityEngine, ReachabilityEngineImpl, ReachabilityGraph};
 use racon_ctl::{AtomicPredicate, CTLConfig, CTLEngine, CTLEngineImpl, CTLFormula, ComparisonOp};
 use racon_ctl_dsl::{parse_ctl_query, DslParseError};
@@ -225,10 +225,62 @@ fn validate_graph_config(config: GraphGenerationConfig) -> Result<GraphGeneratio
 }
 
 fn analysis_context_for_graph(config: GraphGenerationConfig) -> AnalysisContext {
-    AnalysisContext::new(AnalysisConfig {
-        max_memory_mb: config.memory_limit_mb,
+    let ctx = AnalysisContext::new(AnalysisConfig {
+        max_memory_mb: effective_memory_limit_mb(config.memory_limit_mb, available_memory_mb()),
         ..AnalysisConfig::default()
-    })
+    });
+    register_cancellable(&ctx);
+    ctx
+}
+
+/// Share of the currently available RAM a single exploration may budget for.
+/// The budget counts estimated graph bytes; the process also needs room for
+/// the UI and for copies made while the result is serialised.
+const MEMORY_SHARE_PERCENT: usize = 70;
+
+/// The configured budget, lowered to what the machine can actually spare so a
+/// large limit (up to 8 GiB) cannot push the system into swapping or the OOM killer.
+fn effective_memory_limit_mb(configured_mb: usize, available_mb: Option<usize>) -> usize {
+    match available_mb {
+        Some(available) => configured_mb.min((available * MEMORY_SHARE_PERCENT / 100).max(64)),
+        None => configured_mb,
+    }
+}
+
+/// `MemAvailable` from /proc/meminfo (Linux); `None` elsewhere or on error.
+fn available_memory_mb() -> Option<usize> {
+    let text = fs::read_to_string("/proc/meminfo").ok()?;
+    let line = text.lines().find(|line| line.starts_with("MemAvailable:"))?;
+    let kib: usize = line.split_whitespace().nth(1)?.parse().ok()?;
+    Some(kib / 1024)
+}
+
+/// Cancellation tokens of recent graph computations. Cancelling a token whose
+/// computation already finished has no effect, so only the most recent ones are kept.
+static CANCELLABLE: std::sync::Mutex<Vec<racon_core::execution::CancellationToken>> =
+    std::sync::Mutex::new(Vec::new());
+const CANCELLABLE_KEPT: usize = 64;
+
+fn register_cancellable(ctx: &AnalysisContext) {
+    if let Ok(mut tokens) = CANCELLABLE.lock() {
+        if tokens.len() >= CANCELLABLE_KEPT {
+            tokens.remove(0);
+        }
+        tokens.push(ctx.cancellation.clone());
+    }
+}
+
+/// Stops every running state-space computation (graph generation, behavioural
+/// properties, queries). Engines check the token between steps and return a
+/// "cancelled" error; nothing partial is cached.
+#[tauri::command]
+fn cancel_graph_generation() -> usize {
+    let Ok(mut tokens) = CANCELLABLE.lock() else { return 0 };
+    let count = tokens.len();
+    for token in tokens.drain(..) {
+        token.cancel();
+    }
+    count
 }
 
 #[derive(Serialize)]
@@ -386,6 +438,44 @@ pub struct AnalysisResult {
     pub total_arcs: usize,
     pub total_tokens: TokenDto,
     pub evidence: Vec<MathematicalEvidence>,
+    /// Simplifications made when the net was imported from a Mercury script
+    /// (ignored guards, dropped immediate precedence). Empty otherwise.
+    #[serde(default)]
+    pub import_notes: Vec<ImportNoteDto>,
+}
+
+/// One simplification the Mercury importer made; `code` selects the UI text.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct ImportNoteDto {
+    pub code: String,
+    pub transitions: Vec<String>,
+}
+
+impl From<&racon_parsers::ImportNote> for ImportNoteDto {
+    fn from(note: &racon_parsers::ImportNote) -> Self {
+        match note {
+            racon_parsers::ImportNote::GuardsIgnored { transitions } => Self {
+                code: "guards_ignored".into(),
+                transitions: transitions.clone(),
+            },
+            racon_parsers::ImportNote::ImmediatePrecedenceDropped { guarded_immediates } => Self {
+                code: "immediate_precedence_dropped".into(),
+                transitions: guarded_immediates.clone(),
+            },
+        }
+    }
+}
+
+/// Sidecar file holding the import notes of a net written by `parse_mercury_text`.
+fn import_notes_path(file_path: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(format!("{file_path}.notes.json"))
+}
+
+fn read_import_notes(file_path: &str) -> Vec<ImportNoteDto> {
+    fs::read_to_string(import_notes_path(file_path))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
 }
 
 #[derive(Serialize, Deserialize)]
@@ -516,6 +606,10 @@ pub struct CheckPathStep {
     pub marking: Vec<TokenDto>,
     pub transition: Option<usize>,
     pub transition_name: Option<String>,
+    /// Id of this marking in the reachability graph (the `M` number shown in the
+    /// Graphs tab). `None` when the path does not come from that graph.
+    #[serde(default)]
+    pub node: Option<usize>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -575,6 +669,9 @@ pub struct VectorTestResult {
     pub sub: bool,
     /// Residual `>= 0` (sur-invariant); an exact invariant also satisfies it.
     pub sur: bool,
+    /// Every entry is 0: no invariant claim is made.
+    #[serde(default)]
+    pub zero_vector: bool,
     pub support: Vec<String>,
     /// `y . M0` for place vectors.
     pub initial_value: Option<String>,
@@ -881,6 +978,7 @@ fn build_check_path(
                 marking: marking_to_dto_vec(&graph.nodes[node_idx].marking),
                 transition,
                 transition_name,
+                node: Some(node_idx),
             }
         })
         .collect()
@@ -1278,13 +1376,14 @@ fn check_marking_reachability_stubborn(
     match report.outcome {
         GoalSearchOutcome::Reachable { path, .. } => {
             let mut marking = net.initial_marking().clone();
-            let mut steps = vec![CheckPathStep { marking: marking_to_dto_vec(&marking), transition: None, transition_name: None }];
+            let mut steps = vec![CheckPathStep { marking: marking_to_dto_vec(&marking), transition: None, transition_name: None, node: None }];
             for transition in path {
                 marking = net.fire(transition, &marking);
                 steps.push(CheckPathStep {
                     marking: marking_to_dto_vec(&marking),
                     transition: Some(transition.0 as usize),
                     transition_name: net.transitions().iter().find(|t| t.id == transition).map(|t| t.name.clone()),
+                    node: None,
                 });
             }
             Ok(MarkingCheckResult { reachable: true, path: steps, bounded: None, state_count: report.visited })
@@ -1552,7 +1651,7 @@ async fn check_marking_coverability(
 fn check_marking_coverability_impl(
     file_path: String,
     marking: Vec<i32>,
-    _config: GraphGenerationConfig,
+    config: GraphGenerationConfig,
 ) -> Result<MarkingCoverabilityResult, String> {
     let net = parse_pnt_file(&file_path)?;
     if net.is_extended() {
@@ -1565,7 +1664,7 @@ fn check_marking_coverability_impl(
         return Err("Token counts must not be negative".into());
     }
     let target = marking_from_i32(&marking);
-    let graph = cached_coverability(&file_path, &net)?;
+    let graph = coverability_graph_for_queries(&file_path, &net, config)?;
 
     // M is coverable iff some node of the (complete) Karp-Miller graph is >= M
     // place by place, with ω above every finite count.
@@ -1634,6 +1733,8 @@ fn check_marking_coverability_impl(
                 marking: marking_to_dto_vec(&graph.nodes[*node].marking),
                 transition,
                 transition_name,
+                // Coverability-graph ids are not the reachability graph's M numbers.
+                node: None,
             }
         })
         .collect();
@@ -1992,6 +2093,7 @@ fn compute_circuits_impl(
                     marking: marking_to_dto_vec(&graph.nodes[*node].marking),
                     transition,
                     transition_name: transition.and_then(|id| net.transitions().iter().find(|t| t.id.0 as usize == id).map(|t| t.name.clone())),
+                    node: Some(*node),
                 });
             }
             let fired = |t: &TransitionId| counts[t.0 as usize] > 0;
@@ -2181,13 +2283,16 @@ fn test_vector(file_path: String, kind: String, vector: Vec<i64>) -> Result<Vect
             })
             .map(|value| value.to_string())
     });
+    let nonzero = v.iter().any(|x| *x != zero);
     Ok(VectorTestResult {
         kind,
         semipositive: v.iter().all(|x| *x >= zero) && v.iter().any(|x| *x != zero),
         positive: !v.is_empty() && v.iter().all(|x| *x > zero),
-        invariant: residual.iter().all(|r| *r == zero),
-        sub: residual.iter().all(|r| *r <= zero),
-        sur: residual.iter().all(|r| *r >= zero),
+        // The zero vector satisfies every residual test trivially; it is not an invariant.
+        invariant: nonzero && residual.iter().all(|r| *r == zero),
+        sub: nonzero && residual.iter().all(|r| *r <= zero),
+        sur: nonzero && residual.iter().all(|r| *r >= zero),
+        zero_vector: !nonzero,
         support: v.iter().enumerate().filter(|(_, x)| **x != zero).map(|(i, _)| names[i].clone()).collect(),
         initial_value: initial_value.flatten(),
         residual: residual.iter().map(ToString::to_string).collect(),
@@ -2236,11 +2341,19 @@ fn analyze_pnt_impl(file_path: String) -> Result<AnalysisResult, String> {
     let structural_properties = StructuralAnalyzer::analyze_basic(&net);
     let structural = structural_result_from_properties(&net, &structural_properties);
 
+    // M0 is reachable: a place already holding more than one token refutes 1-safeness.
+    let safe = net
+        .initial_marking()
+        .tokens
+        .iter()
+        .any(|token| !TokenValue::Finite(1).geq(token))
+        .then_some(false);
+
     Ok(AnalysisResult {
         initial_marking: marking_to_dto_vec(net.initial_marking()),
         bad_state_safe: None,
         bounded: None,
-        safe: None,
+        safe,
         live: None,
         place_live: None,
         exact_graph_complete: false,
@@ -2272,6 +2385,7 @@ fn analyze_pnt_impl(file_path: String) -> Result<AnalysisResult, String> {
         total_arcs: net.arcs().len(),
         total_tokens: total_tokens_dto(net.initial_marking()),
         evidence: Vec::new(),
+        import_notes: read_import_notes(&file_path),
     })
 }
 
@@ -2281,13 +2395,6 @@ fn required_initial_properties_impl(file_path: String) -> Result<RequiredInitial
     let context = analysis_context_for_graph(config);
     let invariant_engine = InvariantEngineImpl::default();
     let p_semiflows = invariant_engine.compute_p_semiflows(&net, &context).ok();
-    let conservative = p_semiflows.as_ref().map(|flows| {
-        flows.iter().any(|flow| {
-            flow.coefficients
-                .iter()
-                .all(|coefficient| coefficient > &BigInt::from(0))
-        })
-    });
     let cpi = p_semiflows.as_ref().map(|flows| {
         (0..net.place_count()).all(|place| {
             flows.iter().any(|flow| {
@@ -2297,6 +2404,9 @@ fn required_initial_properties_impl(file_path: String) -> Result<RequiredInitial
             })
         })
     });
+    // Conservative <=> some y > 0 has y^T C = 0 <=> every place is covered by a
+    // P-semiflow (their sum is strictly positive). Same condition as CPI.
+    let conservative = cpi;
     let structural_certificate = structural_boundedness_certificate(&net);
     let structurally_bounded = if cpi == Some(true)
         || conservative == Some(true)
@@ -2686,6 +2796,28 @@ async fn get_coverage_tree(
 /// Karp-Miller/Finkel acceleration needs a monotone firing relation, which
 /// inhibitor arcs and immediate-transition precedence break (spec §5.3).
 const UNSUPPORTED_EXTENDED_COVERABILITY: &str = "UNSUPPORTED: a árvore de cobertura (Karp–Miller/Finkel) não é válida para redes com arcos inibidores ou transições imediatas, pois a monotonicidade falha. Use o grafo de alcançabilidade exato (limitado por recursos).";
+
+/// The saved Karp-Miller graph of the net, built (and saved) here when the
+/// Graphs tab has not produced one: unlike the reachability graph it always
+/// terminates, so queries that need it do not have to send the user elsewhere.
+fn coverability_graph_for_queries(
+    file_path: &str,
+    net: &PetriNet,
+    config: GraphGenerationConfig,
+) -> Result<Arc<racon_coverability::CoverabilityGraph>, String> {
+    if let Ok(saved) = cached_coverability(file_path, net) {
+        return Ok(saved);
+    }
+    let ctx = analysis_context_for_graph(config);
+    let engine = CoverabilityEngineImpl {
+        config: CoverabilityConfig { max_nodes: config.max_nodes, max_edges: config.max_edges },
+    };
+    let built = engine
+        .build_complete(net, CoverabilityStrategy::KarpMiller, &ctx)
+        .map_err(|e| format!("Geração da árvore de cobertura interrompida: {e}"))?;
+    graph_cache::store_coverability(file_path, &built)?;
+    Ok(Arc::new(built))
+}
 
 fn get_coverage_tree_impl(
     file_path: String,
@@ -3141,7 +3273,7 @@ fn check_ctl_formula_impl(
                 .collect(),
             violation_point: Some(path.violation_point.0 as usize),
             is_infinite: path.is_infinite,
-            cycle_start: None,
+            cycle_start: path.cycle_start,
         }),
     })
 }
@@ -3169,6 +3301,7 @@ fn ctl_path_steps(
                 marking: marking_to_dto_vec(&graph.nodes[node.0 as usize].marking),
                 transition,
                 transition_name,
+                node: Some(node.0 as usize),
             }
         })
         .collect()
@@ -3639,37 +3772,118 @@ async fn run_advanced_analysis(
 #[tauri::command]
 fn parse_mercury_text(script: String) -> Result<String, String> {
     let parser = MercuryParserImpl::new(MercuryParserConfig::default());
-    // `parse_gspn` only detects stochastic/temporal annotations that the
-    // qualitative engine cannot represent. Immediate transitions with default
-    // annotations and inhibitor arcs are handled by `parse_string`.
-    let parsed = parser.parse_gspn(&script).map_err(|e| e.to_string())?;
-    let has_timing = parsed.gspn_spec.as_ref().is_some_and(|spec| {
-        spec.transition_types
-            .values()
-            .any(|kind| matches!(kind, racon_gspn::TransitionType::Timed { .. }))
-    });
-    if has_timing {
-        return Err(
-            "O script Mercury contém semântica GSPN temporal; a conversão para PNT perderia essa informação."
-                .to_string(),
-        );
-    }
-    let net = parser.parse_string(&script).map_err(|e| e.to_string())?;
-    validate_petri_net(&net).map_err(|e| format!("Formal Petri-net validation failed: {e}"))?;
-    let pnt_content = petri_net_to_pnt_string(&net);
-    let dir = std::env::temp_dir();
+    // Structure only: delays, phase-type distributions, `solve(...)`, guards
+    // and metrics are ignored; what that changes is returned as import notes.
+    let import = parser.import(&script).map_err(|e| e.to_string())?;
+    validate_petri_net(&import.net).map_err(|e| format!("Formal Petri-net validation failed: {e}"))?;
+    let pnt_content = petri_net_to_pnt_string(&import.net);
     let ts = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
-    let path = dir.join(format!("racon_mercury_{}.pnt", ts));
+    // One directory per import, so the file can carry the model's own name.
+    let dir = std::env::temp_dir().join(format!("racon_mercury_{ts}"));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(format!("{}.pnt", file_stem_for_model(import.model_name.as_deref())));
     std::fs::write(&path, &pnt_content).map_err(|e| e.to_string())?;
-    Ok(path.to_string_lossy().to_string())
+    let path = path.to_string_lossy().to_string();
+    if !import.notes.is_empty() {
+        let notes: Vec<ImportNoteDto> = import.notes.iter().map(ImportNoteDto::from).collect();
+        let json = serde_json::to_string(&notes).map_err(|e| e.to_string())?;
+        std::fs::write(import_notes_path(&path), json).map_err(|e| e.to_string())?;
+    }
+    Ok(path)
+}
+
+/// A safe file name for a Mercury model: its SPN name, or `model`.
+fn file_stem_for_model(name: Option<&str>) -> String {
+    let stem: String = name
+        .unwrap_or_default()
+        .chars()
+        .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .take(64)
+        .collect();
+    if stem.trim_matches('_').is_empty() { "model".into() } else { stem }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use racon_parsers::MercuryParser;
+
+    #[test]
+    fn memory_budget_is_clamped_to_available_ram() {
+        assert_eq!(effective_memory_limit_mb(8_192, Some(4_000)), 2_800);
+        assert_eq!(effective_memory_limit_mb(1_024, Some(16_000)), 1_024);
+        assert_eq!(effective_memory_limit_mb(1_024, Some(50)), 64);
+        assert_eq!(effective_memory_limit_mb(8_192, None), 8_192);
+    }
+
+    fn import_example(name: &str) -> String {
+        let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/msl").join(name);
+        parse_mercury_text(fs::read_to_string(source).unwrap()).unwrap()
+    }
+
+    fn remove_import(path: &str) {
+        fs::remove_dir_all(std::path::Path::new(path).parent().unwrap()).unwrap();
+    }
+
+    /// Guards are ignored and, since the immediate switches are guarded, so is
+    /// their precedence: the net over-approximates Mercury (water 0..8 × pump on/off).
+    #[test]
+    fn guarded_example_is_an_over_approximation_and_says_so() {
+        let path = import_example("04_guards.mercury");
+        assert!(path.ends_with("/Reservoir.pnt"), "{path}");
+        let analysis = analyze_pnt_impl(path.clone()).unwrap();
+        let codes: Vec<&str> = analysis.import_notes.iter().map(|n| n.code.as_str()).collect();
+        assert_eq!(codes, ["guards_ignored", "immediate_precedence_dropped"]);
+        let graph = get_reachability_graph_impl(path.clone(), GraphGenerationConfig::default()).unwrap();
+        remove_import(&path);
+        assert_eq!(graph.total_nodes, 18);
+    }
+
+    /// A place with more than one token at M0 already refutes 1-safeness.
+    #[test]
+    fn initial_marking_above_one_is_not_safe() {
+        let path = import_example("01_producer_consumer.mercury");
+        let analysis = analyze_pnt_impl(path.clone()).unwrap();
+        remove_import(&path);
+        assert_eq!(analysis.safe, Some(false));
+        assert!(analysis.import_notes.is_empty());
+    }
+
+    /// The coverability test builds the coverability graph itself when the
+    /// Graphs tab has not, instead of failing with GRAPH_NOT_GENERATED.
+    #[test]
+    fn coverability_test_does_not_need_a_generated_graph() {
+        let path = import_example("01_producer_consumer.mercury");
+        let covered = check_marking_coverability_impl(path.clone(), vec![1, 0, 4, 0, 0, 1], GraphGenerationConfig::default()).unwrap();
+        let too_many = check_marking_coverability_impl(path.clone(), vec![0, 0, 5, 0, 0, 0], GraphGenerationConfig::default()).unwrap();
+        remove_import(&path);
+        assert!(covered.covered);
+        assert!(!too_many.covered);
+    }
+
+    #[test]
+    fn bundled_mercury_examples_open_in_analysis() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/msl");
+        let mut checked = 0;
+        for entry in fs::read_dir(dir).unwrap() {
+            let source = entry.unwrap().path();
+            if source.extension().and_then(|extension| extension.to_str()) != Some("mercury") {
+                continue;
+            }
+            let script = fs::read_to_string(&source).unwrap();
+            let path = parse_mercury_text(script)
+                .unwrap_or_else(|error| panic!("{}: {error}", source.display()));
+            let result = analyze_pnt_impl(path.clone());
+            fs::remove_dir_all(std::path::Path::new(&path).parent().unwrap()).unwrap();
+            let analysis = result.unwrap_or_else(|error| panic!("{}: {error}", source.display()));
+            assert_eq!(analysis.analysis_status, "structural_analysis_complete");
+            checked += 1;
+        }
+        assert_eq!(checked, 10);
+    }
 
     #[test]
     fn net_structure_preserves_arc_direction() {
@@ -3797,6 +4011,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            cancel_graph_generation,
             set_tray_labels,
             write_log_entry,
             read_log_entries,
@@ -3842,6 +4057,7 @@ fn main() {
 #[cfg(test)]
 mod ina_parity_tests {
     use super::*;
+    use racon_parsers::MercuryParser;
 
     const MERCURY: &str = include_str!("../../crates/racon-engine/tests/fixtures/water_pumps.mercury");
 

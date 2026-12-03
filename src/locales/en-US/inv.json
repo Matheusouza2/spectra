@@ -37,7 +37,12 @@
   "tsurDesc": "Firing counts whose net effect on the marking is never negative (C·x ≥ 0): repeating them can only add tokens.",
   "netEffect": "Net effect",
   "noOneSide": "None beyond the exact invariants listed above: every one-sided invariant found has zero residual, so it is already shown there.",
-  "basisSummary": "Basis of all invariants — {count} vectors (rank {rank})",
+  "basisSummary": "Basis of all invariants — {count} vectors (rank of C = {rank})",
   "basisDesc": "These independent vectors span every integer invariant, including combinations with negative entries that no semiflow has. Dimension = size − rank = {dimension}.",
-  "basisEmpty": "The only invariant is the zero vector."
+  "basisEmpty": "The only invariant is the zero vector.",
+  "copyLatex": "Copy invariants as LaTeX",
+  "copyLatexSuccess": "Invariants copied as LaTeX.",
+  "copyLatexFailed": "Could not copy the invariants to the clipboard.",
+  "basisSummaryOne": "Basis of all invariants — 1 vector (rank of C = {rank})",
+  "constantHint": "y·M₀: the weighted token count at M₀, kept in every reachable marking"
 }

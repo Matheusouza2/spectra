@@ -14,5 +14,8 @@
   "bounded": "Limitada",
   "live": "Viva",
   "safe": "Segura",
-  "verdicts": "Veredictos"
+  "verdicts": "Veredictos",
+  "importNotes": "Notas da importação",
+  "importNote.guards_ignored": "As guardas (enablingFunction) de {transitions} foram ignoradas: a rede é analisada como se fossem sempre verdadeiras, então admite mais comportamentos que o modelo Mercury (sobreaproximação).",
+  "importNote.immediate_precedence_dropped": "A precedência das transições imediatas também foi descartada, porque {transitions} têm guardas: sem elas, essas transições preemptariam transições temporizadas que o Mercury deixa disparar. Todas as transições são analisadas como comuns."
 }

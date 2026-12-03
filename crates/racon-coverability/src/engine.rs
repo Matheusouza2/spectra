@@ -145,7 +145,11 @@ impl CoverabilityEngine for CoverabilityEngineImpl {
                         }
 
                         let marking = &graph.nodes[idx].marking;
-                        let path_to_root = graph.get_path_to_root(node_id);
+                        // Ancestors of the successor: the root … the node being expanded
+                        // (`get_path_to_root` stops before `node_id` itself, which is the
+                        // successor's parent and must be compared too).
+                        let mut path_to_root = graph.get_path_to_root(node_id);
+                        path_to_root.push(node_id);
                         let computed_successors: Vec<Result<_, CoverabilityError>> = net
                             .transitions()
                             .par_iter()

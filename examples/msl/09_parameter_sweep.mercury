@@ -1,0 +1,53 @@
+// 09 - Sensitivity analysis with loops.
+// Approach: `for ... in [...]` over a parameter, with transient analysis and
+// a nested condition. The structure uses the top-level value of `pool`.
+
+pool = 3;
+workTime = 2.0;
+breakTime = 1.0;
+
+SPN Workers {
+  place idle( tokens = pool );
+  place working;
+  place resting;
+  place tasks( tokens = pool * 2 );
+  place completed;
+
+  timedTransition pick(
+    inputs = [idle, tasks],
+    outputs = [working],
+    delay = 0.1
+  );
+
+  timedTransition work(
+    inputs = [working],
+    outputs = [resting, completed],
+    delay = workTime
+  );
+
+  timedTransition rest(
+    inputs = [resting],
+    outputs = [idle],
+    delay = breakTime
+  );
+
+  // New tasks arrive for every completed one.
+  timedTransition replenish(
+    inputs = [completed],
+    outputs = [tasks],
+    delay = 0.5
+  );
+
+  metric productivity = transientAnalysis( time = 100, expression = "E{#completed}" );
+}
+
+main {
+  for workTime in [1.0, 2.0, 4.0, 8.0] {
+    p = solve( Workers, productivity );
+    if ( p > 1.0 ) {
+      println( workTime .. " -> high: " .. p );
+    } else {
+      println( workTime .. " -> low: " .. p );
+    }
+  }
+}

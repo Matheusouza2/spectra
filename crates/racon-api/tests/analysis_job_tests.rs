@@ -299,8 +299,9 @@ async fn missing_boundedness_certificate_uses_coverability_and_reports_omega() {
     assert_eq!(completed["metadata"]["kind"], "COVERABILITY");
     assert_eq!(completed["metadata"]["algorithm"], "KARP_MILLER");
     assert_eq!(completed["metadata"]["exact"], false);
-    assert_eq!(completed["metadata"]["nodes"], 3);
-    assert_eq!(completed["metadata"]["edges"], 3);
+    // [1] → [2] dominates its parent [1], so Counter is ω at once: [1] → [ω] ⟲.
+    assert_eq!(completed["metadata"]["nodes"], 2);
+    assert_eq!(completed["metadata"]["edges"], 2);
     assert_eq!(completed["metadata"]["omega_nodes"], 1);
 }
 

@@ -55,5 +55,8 @@
   "reco.unknown": "Limitação desconhecida: a cobertura decide, por isso vem selecionada.",
   "goal": "Objetivo",
   "method": "Método",
-  "defaultExploration": "Usando {name} por padrão."
+  "defaultExploration": "Usando {name} por padrão.",
+  "coverabilityBlocked": "Inválido para redes com arcos inibidores ou transições imediatas: o Karp–Miller exige uma regra de disparo monótona.",
+  "reco.extended": "Arcos inibidores / transições imediatas: a cobertura não se aplica, então é usado o grafo de alcançabilidade exato. Os limites da execução o interrompem se o espaço de estados for grande demais.",
+  "reco.extendedUnbounded": "Esta rede é não limitada e tem arcos inibidores / transições imediatas: a cobertura não se aplica e o grafo exato é infinito. A exploração para nos limites da execução e os resultados são parciais."
 }

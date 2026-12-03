@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { getReachabilityGraph, getCoverageTree, getMinimalCoverabilitySet, runAdvancedAnalysis } from '../services/tauri-api';
+import { getReachabilityGraph, getCoverageTree, getMinimalCoverabilitySet, runAdvancedAnalysis, cancelGraphGeneration } from '../services/tauri-api';
 import AlgorithmPanel, { SET_METHOD_IDS } from './AlgorithmPanel';
 import { loadGraphGenerationConfig, saveGraphGenerationConfig, validateGraphGenerationConfig } from '../services/graph-config';
 import { useToast } from './Toast';
@@ -21,6 +21,9 @@ const GraphTab = ({ filePath, analysisData, bounded = null, extended = false, on
   const [setupOpen, setSetupOpen] = useState(true);
   const [stageSize, setStageSize] = useState(0);
   const requestIdRef = useRef(0);
+  const cancelledRef = useRef(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [elapsedS, setElapsedS] = useState(0);
   const { addToast } = useToast();
   const { t, tm, language } = useI18n();
   const fmt = (n) => Number(n).toLocaleString(language);
@@ -71,6 +74,9 @@ const GraphTab = ({ filePath, analysisData, bounded = null, extended = false, on
     const isSetMethod = SET_METHOD_IDS.has(selection.exploration);
     const isMincov = selection.exploration === 'coverability_mincov' || isSetMethod;
     setRequestedType(isMincov ? 'mincov' : mode);
+    cancelledRef.current = false;
+    setCancelling(false);
+    setElapsedS(0);
     setLoading(true);
     setError(null);
     try {
@@ -106,13 +112,39 @@ const GraphTab = ({ filePath, analysisData, bounded = null, extended = false, on
       setSetupOpen(false);
     } catch (err) {
       if (requestIdRef.current !== requestId) return;
+      if (cancelledRef.current) {
+        setError(t('graphs.cancelled'));
+        addToast(t('graphs.cancelled'), 'info');
+        return;
+      }
       const msg = t('graphs.runFailed', { algorithm: selection.exploration, error: tm(String(err)) });
       setError(msg);
       addToast(msg, 'error', 7000);
     } finally {
-      if (requestIdRef.current === requestId) setLoading(false);
+      if (requestIdRef.current === requestId) {
+        setLoading(false);
+        setCancelling(false);
+      }
     }
   }, [filePath, loading, config, addToast, setSelectedNode, t, tm, onGraphGenerated, onGraphProperties]);
+
+  // Elapsed time of the running computation, so a long run is visibly alive.
+  useEffect(() => {
+    if (!loading) return undefined;
+    const startedAt = Date.now();
+    const timer = setInterval(() => setElapsedS(Math.floor((Date.now() - startedAt) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, [loading]);
+
+  const cancelGeneration = useCallback(async () => {
+    cancelledRef.current = true;
+    setCancelling(true);
+    try {
+      await cancelGraphGeneration();
+    } catch (err) {
+      addToast(t('common.errorWith', { error: tm(err) }), 'error');
+    }
+  }, [addToast, t, tm]);
 
   useEffect(() => {
     if (!graphData || !graphData.nodes || !graphData.nodes.length) return;
@@ -182,7 +214,7 @@ const GraphTab = ({ filePath, analysisData, bounded = null, extended = false, on
         <span className="gv-stats">
           <span><b>{fmt(totalNodes)}</b> {t('graphs.statStates')}</span>
           <span><b>{fmt(totalEdges)}</b> {t('graphs.statEdges')}</span>
-          <span>{t('graphs.depth')} <b>{visibleDepth}</b>/{maxDepth}</span>
+          <span title={t('graphs.depthHint')}>{t('graphs.depth')} <b>{Math.min(visibleDepth, maxDepth)}</b>/{maxDepth}</span>
           {!isRG && graphData.max_states_exceeded && <span className="gv-warning">{t('graphs.limitExceeded')}</span>}
         </span>
       )}
@@ -212,7 +244,19 @@ const GraphTab = ({ filePath, analysisData, bounded = null, extended = false, on
   let viewport;
   if (loading) {
     const label = t(requestedType === 'reachability' ? 'graphs.kind.reachability' : requestedType === 'mincov' ? 'graphs.kind.mincov' : 'graphs.kind.coverage');
-    viewport = <div className="gv-stage-empty"><span className="spinner-sm" /> {t('graphs.generating', { label })}</div>;
+    viewport = (
+      <div className="gv-stage-empty gv-generating" role="status" aria-live="polite">
+        <p><span className="spinner-sm" /> {t('graphs.generating', { label })}</p>
+        <p className="gv-generating-meta">
+          {t('graphs.elapsed', { seconds: fmt(elapsedS) })}
+          {' · '}
+          {t('graphs.activeLimits', { nodes: fmt(config.maxNodes), memory: fmt(config.memoryLimitMb) })}
+        </p>
+        <button type="button" className="gv-cancel" onClick={cancelGeneration} disabled={cancelling}>
+          {cancelling ? t('graphs.cancelling') : t('graphs.cancel')}
+        </button>
+      </div>
+    );
   } else if (coverSet) {
     viewport = (
       <div className="gv-cover" aria-label={t('graphs.minCovTitle')}>

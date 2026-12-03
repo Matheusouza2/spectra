@@ -161,6 +161,8 @@ export const invoke = async (cmd, args) => {
         initial_marking: semanticMarking([1, 0, 0]),
       };
 
+    case 'cancel_graph_generation':
+      return 0;
     case 'get_algorithm_catalog':
       return {
         catalog_version: 'mock',

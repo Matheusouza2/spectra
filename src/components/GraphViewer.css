@@ -174,3 +174,10 @@
   .gv-stage { height: 70vh; min-height: 420px; }
 }
 @media (prefers-reduced-motion: reduce) { .gv-inspector { animation: none; } }
+
+/* Running computation: progress text, active limits and a way out. */
+.gv-generating p { margin: 0; }
+.gv-generating-meta { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted); }
+.gv-cancel { margin-top: var(--space-2); padding: var(--space-1) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-surface); color: var(--text-main); font: inherit; cursor: pointer; }
+.gv-cancel:hover:not(:disabled) { border-color: var(--neg, #c0392b); color: var(--neg, #c0392b); }
+.gv-cancel:disabled { opacity: 0.6; cursor: default; }

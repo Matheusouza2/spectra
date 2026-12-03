@@ -13,6 +13,7 @@ export const DSL = {
     not: 'not',
     and: 'AND',
     or: 'OR',
+    implies: 'implies',
     startRegex: /^(for\s+all\s+paths?|exists\s+(a\s+)?path)/i,
     afterQuantifierRegex: /(for\s+all\s+paths?|exists\s+(a\s+)?path)\s*$/,
     notPrefixRegex: /^not(\s|$)/,
@@ -47,6 +48,7 @@ export const DSL = {
     not: 'nao',
     and: 'E',
     or: 'OU',
+    implies: 'implica',
     startRegex: /^(para\s+todos?\s+(os\s+)?caminhos?|existe\s+(um\s+)?caminho)/i,
     afterQuantifierRegex: /(para\s+todos?\s+(os\s+)?caminhos?|existe\s+(um\s+)?caminho)\s*$/,
     notPrefixRegex: /^(nao|não)(\s|$)/,
@@ -106,6 +108,8 @@ export function grammarSections(language) {
     { labelKey: 'ctl.grammar.boolean', items: [
       { syntax: `(A) ${dsl.and} (B)`, meaningKey: 'ctl.grammar.and' },
       { syntax: `(A) ${dsl.or} (B)`, meaningKey: 'ctl.grammar.or' },
+      { syntax: `(A) ${dsl.implies} (B)`, meaningKey: 'ctl.grammar.implies' },
+      { syntax: `${dsl.implies} < ${dsl.or} < ${dsl.and} < ${dsl.not} < ${always}/${eventually}/${next}`, meaningKey: 'ctl.grammar.precedence' },
     ] },
   ];
 }

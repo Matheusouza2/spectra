@@ -12,7 +12,7 @@
 .ev-summary-bar { display: flex; gap: 2px; height: 6px; }
 .ev-seg { border-radius: 1px; min-width: 6px; }
 .seg-proven { background: var(--green); }
-.seg-disproven { background: var(--red); }
+.seg-disproven { background: var(--accent-secondary); }
 .seg-inconclusive { background: var(--amber); }
 
 .ev-filters { display: flex; gap: var(--space-1); flex-wrap: wrap; }
@@ -26,7 +26,7 @@
 .ev-filters button.on { background: var(--text-main); color: var(--bg-surface); border-color: var(--text-main); }
 .ev-filters button:disabled { opacity: 0.4; cursor: not-allowed; }
 .ev-filters .f-proven:not(.on) span { color: var(--green); }
-.ev-filters .f-disproven:not(.on) span { color: var(--red); }
+.ev-filters .f-disproven:not(.on) span { color: var(--accent-secondary); }
 .ev-filters .f-inconclusive:not(.on) span { color: var(--amber); }
 
 .ev-empty { padding: var(--space-8); border: 1px dashed var(--border); border-radius: var(--radius-md); color: var(--text-muted); font-size: 0.875rem; }
@@ -49,7 +49,7 @@
 .ev-row.active { background: var(--accent-subtle); border-left-color: var(--accent); }
 .ev-row-mark { font-weight: 700; text-align: center; }
 .ev-row.ev-proven .ev-row-mark { color: var(--green); }
-.ev-row.ev-disproven .ev-row-mark { color: var(--red); }
+.ev-row.ev-disproven .ev-row-mark { color: var(--accent-secondary); }
 .ev-row.ev-inconclusive .ev-row-mark { color: var(--amber); }
 .ev-row-name { display: flex; flex-direction: column; min-width: 0; }
 .ev-row-name strong { font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 600; }
@@ -65,7 +65,7 @@
 
 .ev-detail { background: var(--bg-surface); border: 1px solid var(--border); border-top: 4px solid var(--border); border-radius: var(--radius-md); padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-6); color: var(--text-secondary); font-size: 0.875rem; line-height: 1.6; }
 .ev-detail.ev-proven { border-top-color: var(--green); }
-.ev-detail.ev-disproven { border-top-color: var(--red); }
+.ev-detail.ev-disproven { border-top-color: var(--accent-secondary); }
 .ev-detail.ev-inconclusive { border-top-color: var(--amber); }
 
 .ev-detail-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3) var(--space-6); align-items: start; }
@@ -73,7 +73,7 @@
 .ev-detail-heading p { color: var(--text-secondary); }
 .ev-verdict { display: flex; align-items: baseline; gap: var(--space-2); font-family: var(--font-mono); font-size: 1.5rem; font-weight: 600; }
 .ev-proven .ev-verdict { color: var(--green); }
-.ev-disproven .ev-verdict { color: var(--red); }
+.ev-disproven .ev-verdict { color: var(--accent-secondary); }
 .ev-inconclusive .ev-verdict { color: var(--amber); }
 .ev-detail-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-6); font-size: 0.8125rem; }
 .ev-detail-meta dt { color: var(--text-muted); }
@@ -93,7 +93,7 @@
 .proof-stage::before { content: ''; position: absolute; left: -6px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--bg-surface); border: 2px solid var(--text-muted); }
 .proof-stage:last-child { padding-bottom: 0; }
 .ev-proven .proof-stage:last-child::before { border-color: var(--green); background: var(--green); }
-.ev-disproven .proof-stage:last-child::before { border-color: var(--red); background: var(--red); }
+.ev-disproven .proof-stage:last-child::before { border-color: var(--accent-secondary); background: var(--accent-secondary); }
 .ev-inconclusive .proof-stage:last-child::before { border-color: var(--amber); background: var(--amber); }
 .proof-label { display: block; margin-bottom: var(--space-2); color: var(--text-main); font-size: 0.8125rem; font-weight: 600; }
 .proof-assumptions { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: var(--space-1); }
@@ -112,7 +112,7 @@
 /* The guarantee: the claim the certificate backs, stated before the proof. */
 .ev-guarantee { grid-column: 1 / -1; max-width: 72ch; margin: 0; padding: var(--space-3) var(--space-4); background: var(--bg-elevated); border-left: 4px solid var(--text-muted); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; color: var(--text-main); font-size: 1rem; font-weight: 500; line-height: 1.5; }
 .ev-proven .ev-guarantee { border-left-color: var(--green); }
-.ev-disproven .ev-guarantee { border-left-color: var(--red); }
+.ev-disproven .ev-guarantee { border-left-color: var(--accent-secondary); }
 .ev-inconclusive .ev-guarantee { border-left-color: var(--amber); }
 
 .ev-block-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
@@ -126,9 +126,6 @@
 .proof-table th { background: var(--bg-elevated); color: var(--text-main); font-weight: 600; }
 .proof-table tr:last-child td { border-bottom: 0; }
 
-.technical-data-toggle { align-self: flex-start; padding: 0; border: 0; color: var(--accent); background: transparent; cursor: pointer; font-size: 0.8125rem; font-weight: 500; }
-.technical-data-toggle:hover { text-decoration: underline; }
-.evidence-json { max-height: 280px; overflow: auto; padding: var(--space-3); color: var(--text-secondary); background: var(--bg-elevated); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 0.75rem; }
 .evidence-muted { color: var(--text-muted); }
 
 .ev-provenance { padding-top: var(--space-4); border-top: 1px solid var(--border-light); font-size: 0.75rem; color: var(--text-muted); display: flex; flex-direction: column; gap: 2px; }

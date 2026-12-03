@@ -8,7 +8,96 @@ const algebraicValue = (value) => BigInt(value);
 
 const toBig = (value) => BigInt(value);
 
+const escapeLatex = (value) => String(value).replace(/[\\{}$&#_%^~]/g, (char) => ({
+  '\\': '\\textbackslash{}', '{': '\\{', '}': '\\}', '$': '\\$', '&': '\\&',
+  '#': '\\#', '%': '\\%', '_': '\\_', '^': '\\textasciicircum{}', '~': '\\textasciitilde{}',
+}[char]));
+
+function formatLinear(vector, names, fallback, transitionSequence = false) {
+  const terms = vector
+    .map((value, i) => ({ weight: toBig(value), name: names?.[i] || `${fallback}${i}` }))
+    .filter(({ weight }) => weight !== 0n);
+  if (!terms.length) return '0';
+  return terms.map(({ weight, name }, i) => {
+    const negative = weight < 0n;
+    const abs = negative ? -weight : weight;
+    const symbol = `\\mathrm{${escapeLatex(name).replace(/\s+/g, '\\ ')}}`;
+    const term = transitionSequence
+      ? (abs === 1n ? symbol : `${symbol}^{${abs}}`)
+      : (abs === 1n ? symbol : `${abs}${symbol}`);
+    return `${i === 0 ? (negative ? '-' : '') : (negative ? ' - ' : ' + ')}${term}`;
+  }).join('');
+}
+
+function makeInvariantLatex(inv, pNames, tNames, t, initialMarking) {
+  const lines = [];
+  const addSection = (title, equations) => {
+    if (!equations.length) return;
+    lines.push(`% ${title}`, '\\[', '\\begin{array}{rcl}', ...equations.map((equation) => `${equation} \\\\`), '\\end{array}', '\\]');
+  };
+
+  const p = [];
+  (inv.minimal_p_semiflows || []).forEach((vector, i) => {
+    const constant = weightedInitialSum(support(vector, pNames, 'p'), initialMarking);
+    p.push(`y_{${i + 1}} & : & ${formatLinear(vector, pNames, 'p')} = ${constant ?? `\\mathrm{${escapeLatex(t('inv.constant'))}}`}`);
+  });
+  (inv.p_sub_invariants || []).forEach((item, i) => {
+    p.push(`\\sigma^{\\le}_{${i + 1}} & : & ${formatLinear(item.coefficients, pNames, 'p')} \\le ${escapeLatex(item.initial_value ?? 'c')}`);
+  });
+  (inv.p_sur_invariants || []).forEach((item, i) => {
+    p.push(`\\sigma^{\\ge}_{${i + 1}} & : & ${formatLinear(item.coefficients, pNames, 'p')} \\ge ${escapeLatex(item.initial_value ?? 'c')}`);
+  });
+  (inv.p_basis?.vectors || []).forEach((vector, i) => {
+    p.push(`b^{(p)}_{${i + 1}} & = & ${formatLinear(vector, pNames, 'p')}`);
+  });
+  addSection(t('inv.pSection'), p);
+
+  const transitions = [];
+  (inv.minimal_t_semiflows || []).forEach((vector, i) => {
+    transitions.push(`x_{${i + 1}} & = & ${formatLinear(vector, tNames, 't', true)}, \\quad Cx_{${i + 1}} = 0`);
+  });
+  (inv.t_sub_invariants || []).forEach((item, i) => {
+    transitions.push(`\\sigma^{\\le}_{${i + 1}} & = & ${formatLinear(item.coefficients, tNames, 't', true)}, \\quad Cx = ${formatLinear(item.residual, pNames, 'p')} \\le 0`);
+  });
+  (inv.t_sur_invariants || []).forEach((item, i) => {
+    transitions.push(`\\sigma^{\\ge}_{${i + 1}} & = & ${formatLinear(item.coefficients, tNames, 't', true)}, \\quad Cx = ${formatLinear(item.residual, pNames, 'p')} \\ge 0`);
+  });
+  (inv.t_basis?.vectors || []).forEach((vector, i) => {
+    transitions.push(`b^{(t)}_{${i + 1}} & = & ${formatLinear(vector, tNames, 't')}`);
+  });
+  addSection(t('inv.tSection'), transitions);
+  return lines.join('\n');
+}
+
+async function copyText(text) {
+  try {
+    if (navigator.clipboard?.writeText) return await navigator.clipboard.writeText(text);
+  } catch { /* try the textarea fallback for webviews without clipboard permission */ }
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  area.select();
+  const copied = document.execCommand('copy');
+  area.remove();
+  if (!copied) throw new Error('Clipboard copy failed');
+}
+
 /** Sparse view of a semiflow: only entries with a non-zero weight. */
+/** y·M₀ for a P-invariant (the constant it keeps), or null when M₀ is unknown or has ω. */
+function weightedInitialSum(set, initialMarking) {
+  if (!Array.isArray(initialMarking)) return null;
+  let total = 0n;
+  for (const term of set) {
+    const token = initialMarking[term.index];
+    if (!token || token.kind !== 'finite') return null;
+    total += term.weight * BigInt(token.value);
+  }
+  return String(total);
+}
+
 function support(vector, names, fallback) {
   return vector
     .map((v, i) => ({ weight: toBig(v), index: i, name: names?.[i] || `${fallback}${i}` }))
@@ -80,7 +169,7 @@ function Inequality({ items, names, effectNames, fallback, kind, rel, tone, idPr
                     ? set.map((e, k) => <Term key={e.index} term={e} showSign={k > 0 || e.weight < 0n} tone={tone} />)
                     : set.map((e, k) => (
                       <span key={e.index} className="inv-seq">
-                        {k > 0 && <span className="inv-arrow" aria-hidden="true">→</span>}
+                        {k > 0 && <span className="inv-op inv-plus" aria-hidden="true">+</span>}
                         <span className={`inv-chip ${tone}`}>{e.weight > 1n && <b className="inv-coeff">{String(e.weight)}×</b>}<span className="inv-chip-name">{e.name}</span></span>
                       </span>
                     ))}
@@ -117,7 +206,7 @@ function Basis({ basis, names, fallback, tone, t }) {
   if (!basis || !Array.isArray(basis.vectors)) return null;
   return (
     <details className="inv-basis">
-      <summary>{t('inv.basisSummary', { count: basis.vectors.length, rank: basis.rank })}</summary>
+      <summary>{t(basis.vectors.length === 1 ? 'inv.basisSummaryOne' : 'inv.basisSummary', { count: basis.vectors.length, rank: basis.rank })}</summary>
       <p className="inv-basis-desc">{t('inv.basisDesc', { dimension: basis.dimension })}</p>
       {basis.vectors.length === 0 ? <p className="inv-none">{t('inv.basisEmpty')}</p> : (
         <ol className="inv-list">
@@ -209,9 +298,23 @@ const InvariantsViewer = ({ filePath, analysisData, onLoaded }) => {
   const pNames = placeNames || (inv.minimal_p_semiflows?.[0] || []).map((_, i) => `p${i}`);
   const tNames = transNames || (inv.minimal_t_semiflows?.[0] || []).map((_, i) => `t${i}`);
   const unitWeights = pSets.some((s) => s.every((e) => e.weight === 1n));
+  const invariantLatex = makeInvariantLatex(inv, pNames, tNames, t, analysisData?.initial_marking);
+  const handleCopyLatex = async () => {
+    try {
+      await copyText(invariantLatex);
+      addToast(t('inv.copyLatexSuccess'), 'success');
+    } catch {
+      addToast(t('inv.copyLatexFailed'), 'error');
+    }
+  };
 
   return (
     <div className="inv-layout">
+      <div className="inv-copy-actions">
+        <button type="button" className="inv-copy-latex" onClick={handleCopyLatex} disabled={!invariantLatex}>
+          {t('inv.copyLatex')}
+        </button>
+      </div>
       <Section
         id="inv-p" t={t} title={t('inv.pSection')} count={pSets.length}
         verdictLabel={t('inv.pCoverage')} verdict={inv.p_invariant_coverage}
@@ -226,7 +329,7 @@ const InvariantsViewer = ({ filePath, analysisData, onLoaded }) => {
                 <div className="inv-eq" role="math" aria-label={set.map((e) => `${e.weight} ${e.name}`).join(', ')}>
                   {set.map((e, k) => <Term key={e.index} term={e} showSign={k > 0 || e.weight < 0n} tone="p" />)}
                   <span className="inv-op">=</span>
-                  <span className="inv-const">{t('inv.constant')}</span>
+                  <span className="inv-const" title={t('inv.constantHint')}>{weightedInitialSum(set, analysisData?.initial_marking) ?? t('inv.constant')}</span>
                 </div>
               </li>
             ))}
@@ -251,7 +354,7 @@ const InvariantsViewer = ({ filePath, analysisData, onLoaded }) => {
                 <div className="inv-eq" role="math" aria-label={set.map((e) => `${e.weight} ${e.name}`).join(', ')}>
                   {set.filter((e) => e.weight > 0n).map((e, k) => (
                     <span key={e.index} className="inv-seq">
-                      {k > 0 && <span className="inv-arrow" aria-hidden="true">→</span>}
+                      {k > 0 && <span className="inv-op inv-plus" aria-hidden="true">+</span>}
                       <span className="inv-chip t">{e.weight > 1n && <b className="inv-coeff">{String(e.weight)}×</b>}<span className="inv-chip-name">{e.name}</span></span>
                     </span>
                   ))}

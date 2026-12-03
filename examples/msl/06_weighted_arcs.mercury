@@ -1,0 +1,48 @@
+// 06 - Arc multiplicities.
+// Approach: both spellings of weights — inline `P(k)` with expressions, and
+// Mercury's parallel `inputWeights` / `outputWeights` / `inhibitorWeights`
+// lists. The two spellings are never mixed in the same list.
+
+batch = 3;
+
+SPN Assembly {
+  place bolts( tokens = 12 );
+  place plates( tokens = 4 );
+  place kits;
+  place products;
+  place warehouse_space( tokens = 2 );
+
+  // Inline weights: one kit = `batch` bolts + 1 plate.
+  timedTransition make_kit(
+    inputs = [bolts(batch), plates],
+    outputs = [kits],
+    delay = 1.0
+  );
+
+  // Parallel weights: two kits -> one product, consumes warehouse space.
+  timedTransition assemble(
+    inputs = [kits, warehouse_space],
+    inputWeights = [2, 1],
+    outputs = [products],
+    outputWeights = [1],
+    delay = 2.0
+  );
+
+  // Restock only while fewer than 2*batch bolts remain (inhibitor threshold).
+  timedTransition restock(
+    outputs = [bolts, plates],
+    outputWeights = [batch * 2, 2],
+    inhibitors = [bolts],
+    inhibitorWeights = [batch * 2],
+    delay = 5.0
+  );
+
+  timedTransition ship(
+    inputs = [products],
+    outputs = [warehouse_space],
+    delay = 3.0
+  );
+}
+
+main {
+}

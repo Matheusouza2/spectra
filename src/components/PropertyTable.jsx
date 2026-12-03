@@ -1,7 +1,9 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import './PropertyTable.css';
 import { useI18n } from '../i18n/I18nContext';
 import CTLTrace from './CTLTrace';
+import PropertyFind from './PropertyFind';
+import CopyProperties from './CopyProperties';
 import { markingToString } from '../services/token-value';
 import { getDeadlockTrapProperty, getStructuralProperties } from '../services/tauri-api';
 
@@ -19,6 +21,10 @@ const SectionCard = ({ title, icon, open = true, children }) => (
     <div className="prop-card-body">{children}</div>
   </details>
 );
+
+// The backend reports "no such node exists" (true = none); the table shows INA's
+// reading, "such nodes exist" (Yes = at least one), so invert booleans here.
+const negate = (v) => (typeof v === 'boolean' ? !v : v);
 
 const PropRow = ({ code, label, value, desc, phase }) => {
   const { t } = useI18n();
@@ -141,6 +147,7 @@ function renderVal(val, t, phase = 'computed') {
 
 const PropertyTable = ({ data, filePath, requiredProperties, requiredPropertiesLoading, badStates, behavioral, placeNames }) => {
   const { t, tm } = useI18n();
+  const rootRef = useRef(null);
   const derived = useMemo(() => {
     if (!data) return {};
 
@@ -182,7 +189,9 @@ const PropertyTable = ({ data, filePath, requiredProperties, requiredPropertiesL
 
   return (
     <PhaseContext.Provider value={data.analysis_status === 'structural_analysis_complete' ? 'notRun' : 'computed'}>
-    <div className="props">
+    <div className="props" ref={rootRef}>
+      <CopyProperties rootRef={rootRef} />
+      <PropertyFind rootRef={rootRef} refreshKey={`${data?.analysis_status}|${requiredProperties ? 1 : 0}|${behavioral?.computed ? 1 : 0}`} />
       {/* ── Behavioral Properties ── */}
       <SectionCard title={t('props.sections.behavioral')} icon="◇">
         {behavioral && (
@@ -293,10 +302,10 @@ const PropertyTable = ({ data, filePath, requiredProperties, requiredPropertiesL
         <PropRow code="NBM" label={t('props.rows.NBM.label')} value={s.non_blocking} desc={t('props.rows.NBM.desc')} />
         <PropRow code="SM" label={t('props.rows.SM.label')} value={s.state_machine} desc={t('props.rows.SM.desc')} />
         <PropRow code="ES" label={t('props.rows.ES.label')} value={s.extended_simple} desc={t('props.rows.ES.desc')} />
-        <PropRow code="Ft0" label={t('props.rows.Ft0.label')} value={s.transitions_without_preset} desc={t('props.rows.Ft0.desc')} />
-        <PropRow code="tF0" label={t('props.rows.tF0.label')} value={s.transitions_without_postset} desc={t('props.rows.tF0.desc')} />
-        <PropRow code="Fp0" label={t('props.rows.Fp0.label')} value={s.places_without_preset} desc={t('props.rows.Fp0.desc')} />
-        <PropRow code="pF0" label={t('props.rows.pF0.label')} value={s.places_without_postset} desc={t('props.rows.pF0.desc')} />
+        <PropRow code="Ft0" label={t('props.rows.Ft0.label')} value={negate(s.transitions_without_preset)} desc={t('props.rows.Ft0.desc')} />
+        <PropRow code="tF0" label={t('props.rows.tF0.label')} value={negate(s.transitions_without_postset)} desc={t('props.rows.tF0.desc')} />
+        <PropRow code="Fp0" label={t('props.rows.Fp0.label')} value={negate(s.places_without_preset)} desc={t('props.rows.Fp0.desc')} />
+        <PropRow code="pF0" label={t('props.rows.pF0.label')} value={negate(s.places_without_postset)} desc={t('props.rows.pF0.desc')} />
         <PropRow code="GFC" label={t('props.rows.GFC.label')} value={data.gfc} desc={t('props.rows.GFC.desc')} />
         <DeadlockTrapRow filePath={filePath} initialValue={data.deadlock_trap} />
         {requiredProperties?.warning && <p className="deadlock-trap-error" role="status">{tm(requiredProperties.warning)}</p>}

@@ -1,0 +1,53 @@
+// 03 - Non-exponential delays (phase-type distributions).
+// Approach: `delay = ( type = "...", parameters = ( ... ) )`. Mercury expands
+// these into hidden subnets when solving; structurally each one is still a
+// single transition.
+
+jobs = 3;
+meanSetup = 0.5;
+meanWork = 4.0;
+phases = 4;
+
+SPN Machine {
+  place waiting( tokens = jobs );
+  place setting_up;
+  place working;
+  place done;
+
+  timedTransition setup(
+    inputs = [waiting],
+    outputs = [setting_up],
+    delay = (
+      type = "Erlang",
+      parameters = ( meanDelay = meanSetup, shape = phases )
+    )
+  );
+
+  timedTransition start(
+    inputs = [setting_up],
+    outputs = [working],
+    delay = (
+      type = "HypoExponential",
+      parameters = ( rate1 = 2.0, rate2 = 3.0 )
+    )
+  );
+
+  timedTransition finish(
+    inputs = [working],
+    outputs = [done],
+    delay = meanWork
+  );
+
+  // Recycle finished jobs so the net is live.
+  timedTransition restart(
+    inputs = [done],
+    outputs = [waiting],
+    delay = 10.0
+  );
+
+  metric busy = stationaryAnalysis( expression = "P{#working>0}" );
+}
+
+main {
+  println( solve( Machine, busy ) );
+}

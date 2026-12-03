@@ -8,6 +8,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import SettingsMenu from './components/SettingsMenu';
 import { useI18n } from './i18n/I18nContext';
 import FileUpload from './components/FileUpload';
+import WelcomeExamples from './components/WelcomeExamples';
 import BadStatesEditor from './components/BadStatesEditor';
 import PropertyTable from './components/PropertyTable';
 import PetriNetGraph from './components/PetriNetGraph';
@@ -53,7 +54,7 @@ function AppContent() {
   const [visitedTabs, setVisitedTabs] = useState(new Set(['analysis']));
   const [ctlResult, setCtlResult] = useState(null);
   const [invariantInfo, setInvariantInfo] = useState(null);
-  const [welcomeMode, setWelcomeMode] = useState('file');
+  const [welcomeMode, setWelcomeMode] = useState('mercury');
   const [graphProps, setGraphProps] = useState(null);
   const [behavior, setBehavior] = useState(null);
   const [behaviorLoading, setBehaviorLoading] = useState(false);
@@ -190,9 +191,11 @@ function AppContent() {
   }, [selectedFile, refreshGraphStatus]);
 
   // The behavioural properties are read from the saved reachability graph as soon as it exists.
+  // It also reruns when the analysis result arrives: that handler clears `behavior`, and a graph
+  // saved earlier makes the first computation finish before the analysis does.
   useEffect(() => {
-    if (selectedFile && graphStatus.reachability) computeBehavior(selectedFile);
-  }, [selectedFile, graphStatus.reachability, computeBehavior]);
+    if (selectedFile && analysisResult && graphStatus.reachability && !behavior) computeBehavior(selectedFile);
+  }, [selectedFile, analysisResult, graphStatus.reachability, behavior, computeBehavior]);
 
   // CPI / CTI come from the invariants, which the first analysis does not compute.
   useEffect(() => {
@@ -248,6 +251,9 @@ function AppContent() {
         conflicts: behavior.conflicts,
         place_liveness: behavior.place_liveness,
         analysis_info: { ...data.analysis_info, num_states: behavior.state_count },
+        // The state-space properties are now computed: the structural-stage message no longer applies.
+        analysis_status: 'exact_reachability_complete',
+        analysis_message: null,
       };
     }
     return data;
@@ -268,7 +274,7 @@ function AppContent() {
     setBehavior(null);
     setActiveTab('analysis');
     setVisitedTabs(new Set(['analysis']));
-    setWelcomeMode('file');
+    setWelcomeMode('mercury');
     logEvent('INFO', 'frontend', 'home.opened', 'Retorno à tela inicial');
   };
 
@@ -287,15 +293,14 @@ function AppContent() {
     setBehavior(null);
   };
 
-  const handleMercuryParse = useCallback(async () => {
-    if (!mercuryScript.trim() || mercuryLoading) return;
+  const handleMercuryParse = async (script, { clearEditor = false } = {}) => {
+    if (!script.trim() || mercuryLoading) return;
     setMercuryLoading(true);
     try {
-      const path = await parseMercuryText(mercuryScript);
-      handleFileSelect(path);
-      setMercuryScript('');
-      // Auto-analyze after Mercury parse
+      const path = await parseMercuryText(script);
       const result = await analyzePnt(path);
+      handleFileSelect(path);
+      if (clearEditor) setMercuryScript('');
       handleAnalysisComplete(result);
       const toastType = result.analysis_status === 'structural_analysis_complete'
         ? 'info'
@@ -306,7 +311,7 @@ function AppContent() {
     } finally {
       setMercuryLoading(false);
     }
-  }, [mercuryScript, mercuryLoading, addToast, handleAnalysisComplete, handleFileSelect, t]);
+  };
 
   return (
     <div className="app">
@@ -525,13 +530,14 @@ function AppContent() {
           <section className="welcome-start" aria-label={t('app.start')}>
             <h2 className="welcome-start-title">{t('app.startTitle')}</h2>
             <div className="welcome-switch" role="tablist" aria-label={t('app.startTitle')}>
-              {['file', 'mercury'].map((m) => (
+              {['mercury', 'file', 'examples'].map((m) => (
                 <button
                   key={m}
                   type="button"
                   role="tab"
                   aria-selected={welcomeMode === m}
                   className={welcomeMode === m ? 'on' : ''}
+                  disabled={mercuryLoading}
                   onClick={() => setWelcomeMode(m)}
                 >
                   {t(`app.mode.${m}`)}
@@ -539,14 +545,20 @@ function AppContent() {
               ))}
             </div>
 
-            {welcomeMode === 'file' ? (
+            {welcomeMode === 'examples' && (
+              <WelcomeExamples onOpen={handleMercuryParse} loading={mercuryLoading} />
+            )}
+
+            {welcomeMode === 'file' && (
               <FileUpload
                 variant="hero"
                 value={selectedFile}
                 onAnalysisComplete={handleAnalysisComplete}
                 onFileSelect={handleFileSelect}
               />
-            ) : (
+            )}
+
+            {welcomeMode === 'mercury' && (
               <div className="welcome-mercury">
                 <label className="welcome-label" htmlFor="mercury-script">{t('app.mercuryLabel')}</label>
                 <textarea
@@ -560,7 +572,7 @@ function AppContent() {
                 />
                 <button
                   className="welcome-parse-btn"
-                  onClick={handleMercuryParse}
+                  onClick={() => handleMercuryParse(mercuryScript, { clearEditor: true })}
                   disabled={!mercuryScript.trim() || mercuryLoading}
                 >
                   {mercuryLoading ? t('app.processing') : t('app.parseAnalyze')}

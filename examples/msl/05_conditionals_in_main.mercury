@@ -1,0 +1,50 @@
+// 05 - Conditional logic in the `main` block.
+// Approach: `if / else` and reassignments drive which metric is solved.
+// Only top-level assignments shape the net; changes inside `main` do not.
+
+servers = 2;
+clients = 5;
+thinkTime = 4.0;
+serviceTime = 1.0;
+mode = 1;           // 1 = utilization, 2 = response
+
+SPN ClientServer {
+  place thinking( tokens = clients );
+  place waiting;
+  place idle_servers( tokens = servers );
+  place serving;
+
+  timedTransition request(
+    inputs = [thinking],
+    outputs = [waiting],
+    delay = thinkTime
+  );
+
+  immediateTransition dispatch(
+    inputs = [waiting, idle_servers],
+    outputs = [serving]
+  );
+
+  timedTransition reply(
+    inputs = [serving],
+    outputs = [thinking, idle_servers],
+    delay = serviceTime
+  );
+
+  metric util  = stationaryAnalysis( expression = "E{#serving}" );
+  metric queue = stationaryAnalysis( expression = "E{#waiting}" );
+}
+
+main {
+  if ( mode == 1 ) {
+    u = solve( ClientServer, util );
+    println( "Utilization per server: " .. u / servers );
+  } else {
+    q = solve( ClientServer, queue );
+    println( "Mean queue: " .. q );
+  }
+
+  if ( servers > 1 ) {
+    println( "multi-server configuration" );
+  }
+}

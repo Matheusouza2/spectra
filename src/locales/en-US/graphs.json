@@ -46,5 +46,11 @@
   "hideSetup": "Hide setup",
   "showSetup": "Setup",
   "statStates": "states",
-  "statEdges": "edges"
+  "statEdges": "edges",
+  "elapsed": "Running for {seconds} s",
+  "activeLimits": "limits: {nodes} states, {memory} MB (lowered to the free RAM when needed)",
+  "cancel": "Cancel",
+  "cancelling": "Cancelling…",
+  "cancelled": "Generation cancelled. Nothing was saved; adjust the limits or the method and run it again.",
+  "depthHint": "Depth shown / depth of the graph (firings from M₀)"
 }

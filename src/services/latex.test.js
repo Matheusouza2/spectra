@@ -48,3 +48,10 @@ test('converte reticencias matematicas', () => {
   assert.equal(latexToPresentationText(String.raw`[0,\ldots,0]`), '[0, …, 0]');
   assert.equal(latexToPresentationText(String.raw`x_1\cdots x_n`), 'x₁ ⋯ xₙ');
 });
+
+test('spacing commands are spaces and grouped scripts keep their meaning', () => {
+  assert.equal(latexToPresentationText(String.raw`\forall M\in R(M_0),\ M\le k`), '∀ M ∈ R(M₀), M ≤ k');
+  assert.equal(latexToPresentationText(String.raw`k_p=\max_{M\in R(M_0)}M(p)`), 'kₚ = max_(M ∈ R(M₀))M(p)');
+  assert.equal(latexToPresentationText(String.raw`a\,b\;c\quad d`), 'a b c d');
+  assert.equal(latexToPresentationText(String.raw`x_{12}^{n}`), 'x₁₂ⁿ');
+});

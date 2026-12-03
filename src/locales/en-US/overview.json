@@ -14,5 +14,8 @@
   "bounded": "Bounded",
   "live": "Live",
   "safe": "Safe",
-  "verdicts": "Verdicts"
+  "verdicts": "Verdicts",
+  "importNotes": "Import notes",
+  "importNote.guards_ignored": "Guards (enablingFunction) were ignored on {transitions}: the net is analysed as if they were always true, so it allows more behaviour than the Mercury model (over-approximation).",
+  "importNote.immediate_precedence_dropped": "Immediate-transition precedence was also dropped, because {transitions} have guards: without their guards they would pre-empt timed transitions that Mercury lets fire. Every transition is analysed as an ordinary one."
 }

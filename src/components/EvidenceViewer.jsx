@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './EvidenceViewer.css';
 import LatexFormula from './LatexFormula';
-import { evidenceTitle } from './evidence-label';
+import { evidenceTitle, evidenceCode, evidenceMethod } from './evidence-label';
 import { getAnalysisEvidence } from '../services/tauri-api';
 import { useI18n } from '../i18n/I18nContext';
 import { useToast } from './Toast';
@@ -18,7 +18,9 @@ const statusLabelKey = {
   INCONCLUSIVE: 'evidence.status.inconclusive',
 };
 
-const STATUS_MARK = { proven: '✓', disproven: '✗', inconclusive: '?' };
+// A counterexample settles a property as firmly as a proof does: the mark shows
+// that the result is certified; the Yes/No verdict is shown next to it.
+const STATUS_MARK = { proven: '✓', disproven: '✓', inconclusive: '?' };
 const keyOf = (item) => `${item.property}-${item.sequence ?? 0}`;
 const statusOf = (item) => (item.status || 'INCONCLUSIVE').toLowerCase();
 
@@ -33,6 +35,13 @@ function certificateText(evidence, title, tm) {
   const lines = [`${title} — ${tm(evidence.definition?.name) || ''}`.trim(), '', tm(proof.conclusion)];
   if (proof.assumptions?.length) lines.push('', ...proof.assumptions.map((a) => `• ${tm(a)}`));
   if (proof.facts?.length) lines.push('', ...proof.facts.map((f) => `${tm(f.label)}: ${tm(f.value)}`));
+  if (proof.tables?.length) {
+    proof.tables.forEach((table) => {
+      lines.push('', tm(table.title));
+      if (table.columns?.length) lines.push(table.columns.map(tm).join(' | '));
+      table.rows?.forEach((row) => lines.push(row.map(tm).join(' | ')));
+    });
+  }
   if (proof.derivation?.length) lines.push('', ...proof.derivation.map((d, i) => `${i + 1}. ${tm(d.text)}`));
   if (proof.completeness) lines.push('', tm(proof.completeness));
   return lines.join('\n');
@@ -41,10 +50,9 @@ function certificateText(evidence, title, tm) {
 function EvidenceDetail({ evidence }) {
   const { t, tm } = useI18n();
   const { addToast } = useToast();
-  const [technicalOpen, setTechnicalOpen] = useState(false);
   const status = statusOf(evidence);
   const certificate = evidence.certificate || evidence.counterexample;
-  const method = (evidence.method || '').replaceAll('_', ' ');
+  const method = evidenceMethod(evidence, t);
   const invariantCertificate = certificate?.Invariant;
   const proof = evidence.proof;
   const proofKindKey = {
@@ -58,7 +66,7 @@ function EvidenceDetail({ evidence }) {
     <article className={`ev-detail ev-${status}`} aria-labelledby="ev-detail-title">
       <header className="ev-detail-head">
         <div className="ev-detail-heading">
-          <h2 id="ev-detail-title">{evidenceTitle(evidence)}</h2>
+          <h2 id="ev-detail-title">{evidenceTitle(evidence, t)}</h2>
           <p>{tm(evidence.definition?.name)}</p>
         </div>
         <div className="ev-verdict" aria-label={t('evidence.result')}>
@@ -92,7 +100,7 @@ function EvidenceDetail({ evidence }) {
               type="button"
               className="ev-copy"
               onClick={() => {
-                navigator.clipboard?.writeText(certificateText(evidence, evidenceTitle(evidence), tm))
+                navigator.clipboard?.writeText(certificateText(evidence, evidenceTitle(evidence, t), tm))
                   .then(() => addToast(t('evidence.copied'), 'success'))
                   .catch(() => addToast(t('evidence.copyFailed'), 'error'));
               }}
@@ -180,13 +188,6 @@ function EvidenceDetail({ evidence }) {
           )}
         </section>
       )}
-
-      <section className="ev-block ev-technical">
-        <button className="technical-data-toggle" type="button" aria-expanded={technicalOpen} onClick={() => setTechnicalOpen((value) => !value)}>
-          {technicalOpen ? t('evidence.hideTechnical') : t('evidence.showTechnical')}
-        </button>
-        {technicalOpen && (certificate ? <pre className="evidence-json">{JSON.stringify(certificate, null, 2)}</pre> : <p className="evidence-muted">{t('evidence.noArtifact')}</p>)}
-      </section>
 
       <footer className="ev-provenance">
         <h3>{t('evidence.provenance')}</h3>
@@ -311,8 +312,8 @@ export default function EvidenceViewer({ analysisData, filePath, graphKey = '', 
                         <button type="button" className={`ev-row ev-${status} ${isActive ? 'active' : ''}`} aria-current={isActive ? 'true' : undefined} onClick={() => choose(item)}>
                           <span className="ev-row-mark" aria-hidden="true">{STATUS_MARK[status]}</span>
                           <span className="ev-row-name">
-                            <strong>{evidenceTitle(item)}</strong>
-                            <span>{tm(item.definition?.name)}</span>
+                            <strong>{evidenceTitle(item, t)}</strong>
+                            <span>{evidenceCode(item)}</span>
                           </span>
                           <span className="ev-row-result">{resultLabel(item, t)}</span>
                         </button>

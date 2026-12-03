@@ -5,10 +5,10 @@
   },
   "unbounded": {
     "title": "This net is unbounded",
-    "text": "Queries run on the exact reachability graph, which is infinite here. You can still read this page, but running queries is disabled."
+    "text": "CTL formulas, graph reachability, distances, circuits and predicates need the exact reachability graph, which is infinite here, so they are disabled. The algebraic and coverability tests, place bounds and dead transitions do not need it and still work."
   },
   "unknown": {
     "title": "Boundedness could not be proven",
-    "text": "Queries need a net that is proven bounded, and the analysis was inconclusive. Running queries is disabled."
+    "text": "CTL formulas, graph reachability, distances, circuits and predicates need a net proven bounded, and the analysis was inconclusive, so they are disabled. The algebraic and coverability tests, place bounds and dead transitions still work."
   }
 }

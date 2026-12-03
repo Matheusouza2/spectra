@@ -21,5 +21,6 @@
   "initialValue": "y·M₀ = {value}. For an invariant this value stays constant.",
   "residual.P": "y·C, per transition (non-zero entries)",
   "residual.T": "C·x, per place (non-zero entries)",
-  "zeroResidual": "All entries are zero."
+  "zeroResidual": "All entries are zero.",
+  "zeroVector": "The zero vector is not an invariant: every residual test holds trivially for it."
 }

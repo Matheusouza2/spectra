@@ -203,7 +203,9 @@ impl InvariantEngineImpl {
                     for (a, b) in current[i].iter().zip(current[j].iter()) {
                         combined.push(&right_abs * a + &left_abs * b);
                     }
-                    normalize_bigint(&mut combined);
+                    // GCD only: flipping the sign of a combined row would negate its
+                    // appended (identity) part and lose non-negative semiflows.
+                    divide_by_gcd(&mut combined);
                     next.push(combined);
                 }
             }
@@ -412,6 +414,19 @@ fn search_realization(
         remaining[index] += BigInt::from(1);
     }
     None
+}
+
+fn divide_by_gcd(vector: &mut [BigInt]) {
+    let gcd = vector
+        .iter()
+        .map(Signed::abs)
+        .filter(|value| !value.is_zero())
+        .fold(BigInt::zero(), |left, right| left.gcd(&right));
+    if gcd > BigInt::from(1) {
+        for value in vector.iter_mut() {
+            *value /= gcd.clone();
+        }
+    }
 }
 
 fn normalize_bigint(vector: &mut [BigInt]) {
@@ -705,11 +720,6 @@ pub fn derive_structural_properties(
     let m = net.places().len();
     let n = net.transitions().len();
 
-    // Conservativeness: exists a P-semiflow with all coefficients > 0
-    let is_conservative = p_semiflows
-        .iter()
-        .any(|inv| inv.coefficients.iter().all(|c| c > &BigInt::zero()));
-
     // CPI: every place in support of at least one P-semiflow
     let mut covered_places = vec![false; m];
     for inv in p_semiflows {
@@ -718,6 +728,11 @@ pub fn derive_structural_properties(
         }
     }
     let is_cpi = m > 0 && covered_places.iter().all(|&c| c);
+
+    // Conservativeness: exists y > 0 with y^T C = 0. The sum of all minimal
+    // P-semiflows is such a vector exactly when every place is covered, so a
+    // single strictly positive semiflow is not required (it is equivalent to CPI).
+    let is_conservative = is_cpi;
 
     // CTI: every transition in support of at least one T-semiflow
     let mut covered_trans = vec![false; n];

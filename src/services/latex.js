@@ -44,8 +44,18 @@ const SUPERSCRIPT = {
   '+': '⁺', '-': '⁻', '(': '⁽', ')': '⁾', n: 'ⁿ', i: 'ⁱ', T: 'ᵀ',
 };
 
-function scriptText(value, table) {
-  return [...value].map((character) => table[character] || character).join('');
+// A script whose every character has a Unicode form is written with it (k_p → kₚ);
+// otherwise it stays visible as `_(…)` / `^(…)` so its meaning is not lost
+// (\max_{M∈R(M_0)} → max_(M ∈ R(M₀))).
+function scriptText(value, table, marker) {
+  const inner = replaceScripts(value);
+  const characters = [...inner];
+  if (characters.length > 0 && characters.every((character) => table[character])) {
+    return characters.map((character) => table[character]).join('');
+  }
+  // A single symbol (t^• ) reads fine inline; only longer groups need the marker.
+  if (characters.length <= 1) return characters.map((character) => table[character] || character).join('');
+  return `${marker}(${inner})`;
 }
 
 function readGroup(source, start) {
@@ -70,7 +80,7 @@ function replaceScripts(source) {
     }
     const script = source[i] === '^' ? SUPERSCRIPT : SUBSCRIPT;
     const group = readGroup(source, i + 1);
-    result += scriptText(group.value, script);
+    result += scriptText(group.value, script, source[i]);
     i = group.next - 1;
   }
   return result;
@@ -80,10 +90,13 @@ export function latexToPresentationText(latex) {
   if (latex == null) return '';
   let result = String(latex).replace(/\\operatorname\s*\{([^{}]*)\}/g, '$1');
   result = result.replace(/\\text\s*\{([^{}]*)\}/g, '$1');
+  // Spacing commands (\ , \, \; \: \! \quad \qquad) are only spacing.
+  result = result.replace(/\\(?:qquad|quad)(?![a-zA-Z])|\\[ ,;:!]/g, ' ');
   for (const [command, symbol] of COMMANDS) result = result.split(command).join(symbol);
   result = result.replace(/\\([a-zA-Z]+)/g, '$1');
-  result = result.replace(/[{}]/g, '');
+  // Scripts first, while their {…} groups still delimit them; then drop the remaining braces.
   result = replaceScripts(result);
+  result = result.replace(/[{}]/g, '');
   result = result.replace(/\s*([∀∃∈≤≥≠¬∩∪⋃→∧∨⇒…⋯])\s*/g, ' $1 ');
   result = result.replace(/\s+([,;])/g, '$1').replace(/([,;])\s*/g, '$1 ');
   result = result.replace(/\s*:\s*/g, ': ').replace(/\s*=\s*/g, ' = ');

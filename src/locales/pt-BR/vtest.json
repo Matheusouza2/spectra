@@ -21,5 +21,6 @@
   "initialValue": "y·M₀ = {value}. Em um invariante, esse valor se mantém constante.",
   "residual.P": "y·C, por transição (entradas não nulas)",
   "residual.T": "C·x, por lugar (entradas não nulas)",
-  "zeroResidual": "Todas as entradas são zero."
+  "zeroResidual": "Todas as entradas são zero.",
+  "zeroVector": "O vetor nulo não é um invariante: todo teste de resíduo vale trivialmente para ele."
 }

@@ -137,5 +137,6 @@
   "deadTransition.deadDesc": "No reachable marking enables it (explored {count} markings).",
   "deadTransition.unknownDesc": "The node limit ({count}) was reached before a verdict. Raise the state limit in the graph settings and try again.",
   "deadTransition.enabledInitially": "It is enabled at the initial marking.",
-  "deadTransition.witness": "Shortest sequence that enables it ({count} firings): {path}"
+  "deadTransition.witness": "Shortest sequence that enables it ({count} firings): {path}",
+  "circuits.states": "through {states}"
 }

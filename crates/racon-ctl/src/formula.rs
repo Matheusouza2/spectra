@@ -140,6 +140,8 @@ pub struct PathCounterexample {
     pub transitions: Vec<TransitionId>,
     pub violation_point: NodeId,
     pub is_infinite: bool,
+    /// For an infinite (lasso) path, the index in `nodes` where the cycle starts.
+    pub cycle_start: Option<usize>,
 }
 
 /// Result of evaluating a CTL formula over a state space.

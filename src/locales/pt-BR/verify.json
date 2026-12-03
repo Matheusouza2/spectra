@@ -137,5 +137,6 @@
   "deadTransition.deadDesc": "Nenhuma marcação alcançável a habilita (exploradas {count} marcações).",
   "deadTransition.unknownDesc": "O limite de nós ({count}) foi atingido antes de um veredito. Aumente o limite de estados nas configurações do grafo e tente de novo.",
   "deadTransition.enabledInitially": "Ela está habilitada na marcação inicial.",
-  "deadTransition.witness": "Sequência mais curta que a habilita ({count} disparos): {path}"
+  "deadTransition.witness": "Sequência mais curta que a habilita ({count} disparos): {path}",
+  "circuits.states": "por {states}"
 }

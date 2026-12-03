@@ -58,5 +58,13 @@
   "grammar.au": "A[A U B] — on every path, A holds until B holds: for all paths (A) until (B)",
   "grammar.deadlock": "deadlock: no transition is enabled (dead marking). EX is false and AX is true there",
   "grammar.quoted": "`B`: quote a place name that clashes with a keyword (B, x, t, In...)",
-  "grammar.linear": "p0 + p1 >= 2: linear sums with + - and constant factors (2*p0), and place-to-place comparisons (p0 <= p1). Write spaces around - since hyphens can be part of names; no place*place"
+  "grammar.linear": "p0 + p1 >= 2: linear sums with + - and constant factors (2*p0), and place-to-place comparisons (p0 <= p1). Write spaces around - since hyphens can be part of names; no place*place",
+  "traceStep": "step {n}",
+  "traceCycleStart": "cycle starts",
+  "traceBackTo": "back to {node}",
+  "traceStays": "deadlock, stays here",
+  "traceLoopFrom": "↺ from {node} the cycle repeats forever",
+  "traceLoopDeadlock": "↺ no transition is enabled in {node}: the path stays there forever",
+  "grammar.implies": "Implication — if A holds then B holds (false only when A is true and B is false)",
+  "grammar.precedence": "Binding, loosest to tightest. Temporal operators bind tighter than AND/OR: \"for all paths always A OR B\" means (AG A) OR B. Write \"for all paths always (A OR B)\" to apply AG to both."
 }

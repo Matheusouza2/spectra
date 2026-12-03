@@ -305,3 +305,53 @@
 .conf-head strong { font-family: var(--font-mono); font-weight: 600; color: var(--text-main); overflow-wrap: anywhere; }
 .conf-head span { color: var(--text-muted); }
 .conf-list li details > summary { cursor: pointer; width: fit-content; font-size: 0.75rem; color: var(--text-secondary); }
+
+/* ── Find (Ctrl+F) ── */
+.prop-find {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+.prop-find-input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  font-size: 0.8125rem;
+  color: var(--text-main);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.prop-find-input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.prop-find-count { font-size: 0.75rem; color: var(--text-muted, var(--text-main)); white-space: nowrap; min-width: 3.5ch; text-align: right; }
+.prop-find-btn {
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-main);
+  border-radius: var(--radius-sm);
+  padding: 2px 7px;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.prop-find-btn:disabled { opacity: 0.4; cursor: default; }
+.prop-find-filter { display: flex; align-items: center; gap: 4px; font-size: 0.75rem; white-space: nowrap; cursor: pointer; }
+
+.prop-row[data-find="hit"] { background: color-mix(in srgb, #f2b01e 22%, transparent); border-radius: var(--radius-sm); }
+.prop-row[data-find="current"] {
+  background: color-mix(in srgb, #f2b01e 45%, transparent);
+  outline: 2px solid #f2b01e;
+  outline-offset: -1px;
+  border-radius: var(--radius-sm);
+}
+.props[data-find-filter] [data-find="miss"] { display: none; }
+.props[data-find-filter] .liveness-detail,
+.props[data-find-filter] .conf-list,
+.props[data-find-filter] .props-analysis-pending,
+.props[data-find-filter] .deadlock-trap-error { display: none; }

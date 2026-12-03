@@ -1,0 +1,49 @@
+// 04 - Guarded transitions (enabling functions).
+// Approach: `enablingFunction` adds a marking-dependent condition on top of
+// the arcs. RACoN ignores guards, so the structural net is an
+// over-approximation of Mercury's behaviour. Because the immediate switches
+// are guarded, RACoN also drops immediate precedence here (otherwise the
+// unguarded switches would pre-empt `fill` forever); the Analysis tab lists
+// both simplifications.
+
+tanks = 6;
+
+SPN Reservoir {
+  place water( tokens = 2 );
+  place empty_space( tokens = tanks );
+  place pump_on;
+  place pump_off( tokens = 1 );
+
+  timedTransition fill(
+    inputs = [empty_space],
+    outputs = [water],
+    delay = 1.0
+  );
+
+  // Turn the pump on only when the reservoir is at least half full.
+  immediateTransition switch_on(
+    inputs = [pump_off],
+    outputs = [pump_on],
+    enablingFunction = "#water >= 3"
+  );
+
+  // Turn it off when the reservoir is almost empty.
+  immediateTransition switch_off(
+    inputs = [pump_on],
+    outputs = [pump_off],
+    enablingFunction = "#water < 1"
+  );
+
+  timedTransition pump(
+    inputs = [pump_on, water],
+    outputs = [pump_on, empty_space],
+    delay = 0.5,
+    enablingFunction = "(#water > 0) AND (#pump_on = 1)"
+  );
+
+  metric pumping = stationaryAnalysis( expression = "P{#pump_on=1}" );
+}
+
+main {
+  println( "Pump duty cycle: " .. solve( Reservoir, pumping ) );
+}

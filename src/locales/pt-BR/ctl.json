@@ -58,5 +58,13 @@
   "grammar.au": "A[A U B] — em todos os caminhos, A vale até B valer: para todo caminho (A) até (B)",
   "grammar.deadlock": "bloqueio (deadlock): nenhuma transição habilitada (marcação morta). Aí EX é falso e AX é verdadeiro",
   "grammar.quoted": "`B`: use crases para um nome de lugar que colide com palavra reservada (B, x, t, In...)",
-  "grammar.linear": "p0 + p1 >= 2: somas lineares com + - e fatores constantes (2*p0), e comparações entre lugares (p0 <= p1). Use espaços em volta de -, pois hífen pode fazer parte de nomes; sem lugar*lugar"
+  "grammar.linear": "p0 + p1 >= 2: somas lineares com + - e fatores constantes (2*p0), e comparações entre lugares (p0 <= p1). Use espaços em volta de -, pois hífen pode fazer parte de nomes; sem lugar*lugar",
+  "traceStep": "passo {n}",
+  "traceCycleStart": "início do ciclo",
+  "traceBackTo": "volta a {node}",
+  "traceStays": "deadlock, fica aqui",
+  "traceLoopFrom": "↺ a partir de {node} o ciclo se repete para sempre",
+  "traceLoopDeadlock": "↺ nenhuma transição está habilitada em {node}: o caminho fica ali para sempre",
+  "grammar.implies": "Implicação — se A vale então B vale (falsa só quando A é verdadeira e B é falsa)",
+  "grammar.precedence": "Do mais fraco ao mais forte. Operadores temporais ligam mais forte que E/OU: \"para todo caminho sempre A OU B\" significa (AG A) OU B. Escreva \"para todo caminho sempre (A OU B)\" para aplicar AG aos dois."
 }

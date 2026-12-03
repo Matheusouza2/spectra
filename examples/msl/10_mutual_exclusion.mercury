@@ -1,0 +1,46 @@
+// 10 - Mutual exclusion with server semantics and expressions.
+// Approach: `serverType` (infinite vs single server), computed markings and
+// a shared lock; a classic structure for checking P-invariants and deadlocks.
+
+procs = 3;
+csTime = 0.5;
+
+SPN Mutex {
+  place non_critical( tokens = procs );
+  place requesting;
+  place critical;
+  place lock( tokens = 1 );
+  place log_entries;
+
+  // Each process thinks independently: infinite-server semantics.
+  timedTransition want(
+    inputs = [non_critical],
+    outputs = [requesting],
+    delay = 3.0,
+    serverType = "InfiniteServer"
+  );
+
+  immediateTransition acquire(
+    inputs = [requesting, lock],
+    outputs = [critical]
+  );
+
+  timedTransition release(
+    inputs = [critical],
+    outputs = [non_critical, lock, log_entries],
+    delay = csTime,
+    serverType = "SingleServer"
+  );
+
+  // Log rotation: flushes when the log reaches `procs - 1` entries.
+  timedTransition rotate(
+    inputs = [log_entries(procs - 1)],
+    delay = 10.0
+  );
+
+  metric inCS = stationaryAnalysis( expression = "P{#critical=1}" );
+}
+
+main {
+  println( "P(critical section busy) = " .. solve( Mutex, inCS ) );
+}

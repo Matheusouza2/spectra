@@ -18,6 +18,8 @@ function Circuit({ circuit, placeNames, index, t }) {
         <summary>
           <span className="cx-index">{index + 1}</span>
           <span className="cx-seq">{sequence.join(' → ')}</span>
+          {/* The same firing sequence can close different cycles: the states tell them apart. */}
+          <span className="cx-states">{t('verify.circuits.states', { states: circuit.states.join(' → ') })}</span>
           <span className="cx-len">{t('verify.circuits.length', { count: circuit.length })}</span>
         </summary>
         <div className="cx-body">

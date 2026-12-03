@@ -5,10 +5,10 @@
   },
   "unbounded": {
     "title": "Esta rede é não limitada",
-    "text": "As consultas rodam sobre o grafo de alcançabilidade exato, que aqui é infinito. Você pode ver esta página, mas executar consultas está desabilitado."
+    "text": "Fórmulas CTL, alcançabilidade no grafo, distâncias, circuitos e predicados exigem o grafo de alcançabilidade exato, que aqui é infinito, e por isso estão desabilitados. Os testes algébrico e de cobertura, os limites de lugar e as transições mortas não dependem dele e continuam funcionando."
   },
   "unknown": {
     "title": "Não foi possível comprovar a limitação",
-    "text": "As consultas exigem uma rede comprovadamente limitada, e a análise foi inconclusiva. Executar consultas está desabilitado."
+    "text": "Fórmulas CTL, alcançabilidade no grafo, distâncias, circuitos e predicados exigem uma rede comprovadamente limitada, e a análise foi inconclusiva; por isso estão desabilitados. Os testes algébrico e de cobertura, os limites de lugar e as transições mortas continuam funcionando."
   }
 }

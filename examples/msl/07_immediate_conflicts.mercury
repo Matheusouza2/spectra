@@ -1,0 +1,37 @@
+// 07 - Probabilistic routing with conflicting immediate transitions.
+// Approach: several immediates share an input place; `weight` sets the
+// branching probabilities. Structurally the choice is non-deterministic.
+// (A non-zero `priority` is rejected by RACoN's structural semantics, so all
+// immediates here share the default priority.)
+
+pA = 0.6;
+pB = 0.3;
+pC = 0.1;
+
+SPN Router {
+  place incoming;
+  place route_a;
+  place route_b;
+  place route_c;
+  place link_free( tokens = 1 );
+
+  timedTransition packet(
+    inputs = [link_free],
+    outputs = [incoming],
+    delay = 0.2
+  );
+
+  immediateTransition to_a( inputs = [incoming], outputs = [route_a], weight = pA );
+  immediateTransition to_b( inputs = [incoming], outputs = [route_b], weight = pB );
+  immediateTransition to_c( inputs = [incoming], outputs = [route_c], weight = pC );
+
+  timedTransition send_a( inputs = [route_a], outputs = [link_free], delay = 1.0 );
+  timedTransition send_b( inputs = [route_b], outputs = [link_free], delay = 2.0 );
+  timedTransition send_c( inputs = [route_c], outputs = [link_free], delay = 4.0 );
+
+  metric busyC = stationaryAnalysis( expression = "P{#route_c>0}" );
+}
+
+main {
+  println( solve( Router, busyC ) );
+}

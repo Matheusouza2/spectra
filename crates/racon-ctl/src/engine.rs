@@ -525,6 +525,7 @@ impl CTLEngineImpl {
                             transitions: witness.transitions,
                             violation_point: witness.nodes.last().copied().unwrap_or(init),
                             is_infinite: false,
+                            cycle_start: None,
                         };
                         return Ok((None, Some(ce)));
                     }
@@ -538,7 +539,8 @@ impl CTLEngineImpl {
                             None,
                             Some(PathCounterexample {
                                 description: "Infinite path that never reaches AF target".into(),
-                                violation_point: witness.nodes.last().copied().unwrap_or(init),
+                                violation_point: lasso_entry(&witness, init),
+                                cycle_start: witness.cycle_start,
                                 nodes: witness.nodes,
                                 transitions: witness.transitions,
                                 is_infinite: true,
@@ -566,6 +568,7 @@ impl CTLEngineImpl {
                                 transitions: self.transitions_for_nodes(ss, &nodes),
                                 nodes,
                                 is_infinite: false,
+                                cycle_start: None,
                             }),
                         ));
                     }
@@ -581,7 +584,8 @@ impl CTLEngineImpl {
                             Some(PathCounterexample {
                                 description: "Infinite path that never reaches AU right side"
                                     .into(),
-                                violation_point: witness.nodes.last().copied().unwrap_or(init),
+                                violation_point: lasso_entry(&witness, init),
+                                cycle_start: witness.cycle_start,
                                 nodes: witness.nodes,
                                 transitions: witness.transitions,
                                 is_infinite: true,
@@ -602,6 +606,7 @@ impl CTLEngineImpl {
                                 nodes: witness.nodes,
                                 transitions: witness.transitions,
                                 is_infinite: false,
+                                cycle_start: None,
                             }),
                         ));
                     }
@@ -709,7 +714,13 @@ impl CTLEngineImpl {
         None
     }
 
-    /// For EG: find a path that enters a self-sustaining cycle in φ.
+    /// For EG: a lasso inside φ starting at `start`.
+    ///
+    /// Returns a path `start → … → c → … → c` where every node satisfies φ,
+    /// every consecutive pair is a real edge of the state space and the suffix
+    /// from `cycle_start` is a cycle. A deadlock inside φ stutters forever (the
+    /// CTL convention used by `ctl_successors`): the path then ends at it and
+    /// `cycle_start` points at that last node.
     fn extract_eg_witness(
         &self,
         start: NodeId,
@@ -718,59 +729,191 @@ impl CTLEngineImpl {
         _ctx: &AnalysisContext,
     ) -> Option<PathWitness> {
         let n = ss.node_count();
-        // BFS to find a cycle within φ
-        let mut visited = vec![false; n];
-        let mut parent = vec![None; n];
-        let mut entry_time = vec![0u32; n];
-        let mut queue = VecDeque::new();
-        let start_idx = start.0 as usize;
-        visited[start_idx] = true;
-        entry_time[start_idx] = 0;
-        queue.push_back(start_idx);
+        let s = start.0 as usize;
+        if s >= n || !phi_set.contains(s) {
+            return None;
+        }
+        let succ_in_phi = |u: usize| -> Vec<usize> {
+            ss.successors(NodeId(u as u32))
+                .iter()
+                .map(|node| node.0 as usize)
+                .filter(|&v| phi_set.contains(v))
+                .collect()
+        };
+        let is_deadlock = |u: usize| ss.successors(NodeId(u as u32)).is_empty();
 
+        // 1. BFS inside φ from the start, keeping parents for the prefix.
+        let mut parent = vec![usize::MAX; n];
+        let mut seen = vec![false; n];
+        let mut order = Vec::new();
+        let mut queue = VecDeque::from([s]);
+        seen[s] = true;
         while let Some(u) = queue.pop_front() {
-            let node = NodeId(u as u32);
-            let time = entry_time[u] + 1;
-
-            for succ in self.ctl_successors(ss, node) {
-                let si = succ.0 as usize;
-                if !phi_set.contains(si) {
-                    continue;
-                }
-                if !visited[si] {
-                    visited[si] = true;
-                    parent[si] = Some(u);
-                    entry_time[si] = time;
-                    queue.push_back(si);
-                } else {
-                    // Found a cycle (already visited and in φ)
-                    // Reconstruct path
-                    let mut nodes_rev = vec![succ];
-                    let mut cur = u;
-                    while let Some(p) = parent[cur] {
-                        nodes_rev.push(NodeId(p as u32));
-                        cur = p;
-                    }
-                    nodes_rev.reverse();
-                    let cycle_start = nodes_rev.len();
-
-                    // Continue path to find the cycle entry
-                    nodes_rev.push(succ);
-                    nodes_rev.push(NodeId(u as u32));
-
-                    let transitions = self.transitions_for_nodes(ss, &nodes_rev);
-                    return Some(PathWitness {
-                        description: "Path with cycle in φ".to_string(),
-                        nodes: nodes_rev,
-                        transitions,
-                        is_infinite: true,
-                        cycle_start: Some(cycle_start),
-                    });
+            order.push(u);
+            for v in succ_in_phi(u) {
+                if !seen[v] {
+                    seen[v] = true;
+                    parent[v] = u;
+                    queue.push_back(v);
                 }
             }
         }
-        None
+
+        // 2. SCCs of the reached φ-subgraph (iterative Tarjan).
+        let component = tarjan_components(&order, n, &succ_in_phi);
+        let mut component_size = vec![0usize; n];
+        for &u in &order {
+            component_size[component[u]] += 1;
+        }
+        let on_cycle = |u: usize| {
+            component_size[component[u]] > 1 || succ_in_phi(u).contains(&u)
+        };
+
+        // 3. The closest node (BFS order) that can stay in φ forever.
+        let anchor = *order.iter().find(|&&u| is_deadlock(u) || on_cycle(u))?;
+        let mut prefix = vec![anchor];
+        let mut cursor = anchor;
+        while parent[cursor] != usize::MAX {
+            cursor = parent[cursor];
+            prefix.push(cursor);
+        }
+        prefix.reverse();
+        let cycle_start = prefix.len() - 1;
+
+        let mut nodes: Vec<NodeId> = prefix.iter().map(|&u| NodeId(u as u32)).collect();
+        if !is_deadlock(anchor) {
+            // 4. Close the cycle: BFS from the anchor back to it inside its SCC.
+            let scc = component[anchor];
+            let mut back = vec![usize::MAX; n];
+            let mut visited = vec![false; n];
+            let mut queue = VecDeque::new();
+            let mut closing = None;
+            for v in succ_in_phi(anchor) {
+                if v == anchor {
+                    closing = Some(anchor);
+                    break;
+                }
+                if component[v] == scc && !visited[v] {
+                    visited[v] = true;
+                    back[v] = anchor;
+                    queue.push_back(v);
+                }
+            }
+            while closing.is_none() {
+                let u = queue.pop_front()?;
+                for v in succ_in_phi(u) {
+                    if v == anchor {
+                        closing = Some(u);
+                        break;
+                    }
+                    if component[v] == scc && !visited[v] {
+                        visited[v] = true;
+                        back[v] = u;
+                        queue.push_back(v);
+                    }
+                }
+            }
+            let mut cycle = vec![anchor];
+            let mut cursor = closing?;
+            while cursor != anchor {
+                cycle.push(cursor);
+                cursor = back[cursor];
+            }
+            // `cycle` is anchor, last, …, first; walk it forwards.
+            cycle[1..].reverse();
+            nodes.extend(cycle[1..].iter().map(|&u| NodeId(u as u32)));
+            nodes.push(NodeId(anchor as u32));
+        }
+
+        let transitions = self.transitions_for_nodes(ss, &nodes);
+        Some(PathWitness {
+            description: "Path with cycle in φ".to_string(),
+            nodes,
+            transitions,
+            is_infinite: true,
+            cycle_start: Some(cycle_start),
+        })
     }
+}
+
+/// The node where a lasso's cycle starts (the state the path keeps returning to).
+fn lasso_entry(witness: &PathWitness, fallback: NodeId) -> NodeId {
+    witness
+        .cycle_start
+        .and_then(|index| witness.nodes.get(index).copied())
+        .unwrap_or(fallback)
+}
+
+/// Strongly connected components of the subgraph induced by `nodes`
+/// (iterative Tarjan). Nodes outside `nodes` get `usize::MAX`.
+fn tarjan_components(
+    nodes: &[usize],
+    n: usize,
+    successors: &dyn Fn(usize) -> Vec<usize>,
+) -> Vec<usize> {
+    let mut in_subgraph = vec![false; n];
+    for &u in nodes {
+        in_subgraph[u] = true;
+    }
+    let mut index = vec![usize::MAX; n];
+    let mut low = vec![0usize; n];
+    let mut on_stack = vec![false; n];
+    let mut component = vec![usize::MAX; n];
+    let mut stack = Vec::new();
+    let mut next_index = 0usize;
+    let mut next_component = 0usize;
+
+    for &root in nodes {
+        if index[root] != usize::MAX {
+            continue;
+        }
+        // Frames: (node, its successors, position of the next successor).
+        let mut frames: Vec<(usize, Vec<usize>, usize)> = Vec::new();
+        index[root] = next_index;
+        low[root] = next_index;
+        next_index += 1;
+        stack.push(root);
+        on_stack[root] = true;
+        frames.push((root, successors(root), 0));
+
+        while let Some(frame) = frames.last_mut() {
+            let u = frame.0;
+            if frame.2 < frame.1.len() {
+                let v = frame.1[frame.2];
+                frame.2 += 1;
+                if !in_subgraph[v] {
+                    continue;
+                }
+                if index[v] == usize::MAX {
+                    index[v] = next_index;
+                    low[v] = next_index;
+                    next_index += 1;
+                    stack.push(v);
+                    on_stack[v] = true;
+                    frames.push((v, successors(v), 0));
+                } else if on_stack[v] {
+                    low[u] = low[u].min(index[v]);
+                }
+                continue;
+            }
+            frames.pop();
+            if let Some(parent) = frames.last() {
+                let p = parent.0;
+                low[p] = low[p].min(low[u]);
+            }
+            if low[u] == index[u] {
+                while let Some(w) = stack.pop() {
+                    on_stack[w] = false;
+                    component[w] = next_component;
+                    if w == u {
+                        break;
+                    }
+                }
+                next_component += 1;
+            }
+        }
+    }
+    component
 }
 
 /// Create a FixedBitSet with all bits set to 1.

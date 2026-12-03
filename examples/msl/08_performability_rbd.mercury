@@ -1,0 +1,56 @@
+// 08 - Performability: an RBD model feeds delays of the SPN.
+// Approach: multiple model blocks; `delay = solve( Model, metric )`.
+// Only the SPN block becomes the Petri net; the RBD is skipped.
+
+mttf_disk = 2000;  mttr_disk = 8;
+mttf_cpu  = 5000;  mttr_cpu  = 2;
+capacity = 4;
+
+RBD Hardware {
+  block DISK( MTTF = mttf_disk, MTTR = mttr_disk );
+  block CPU( MTTF = mttf_cpu, MTTR = mttr_cpu );
+  series s( DISK, CPU );
+  top s;
+  metric mttf_hw = mttf;
+  metric mttr_hw = mttr;
+}
+
+SPN Service {
+  place slots( tokens = capacity );
+  place requests;
+  place up( tokens = 1 );
+  place down;
+
+  timedTransition arrive(
+    inputs = [slots],
+    outputs = [requests],
+    delay = 1.0
+  );
+
+  // Service stops while the server is down (inhibitor from `down`).
+  timedTransition serve(
+    inputs = [requests],
+    outputs = [slots],
+    inhibitors = [down],
+    delay = 0.8
+  );
+
+  timedTransition fail(
+    inputs = [up],
+    outputs = [down],
+    delay = solve( Hardware, mttf_hw )
+  );
+
+  timedTransition repair(
+    inputs = [down],
+    outputs = [up],
+    delay = solve( Hardware, mttr_hw )
+  );
+
+  metric p_serving = stationaryAnalysis( expression = "P{(#requests>0)AND(#up=1)}" );
+  metric tp( p_serving / 0.8 );
+}
+
+main {
+  println( "Throughput: " .. solve( Service, tp ) );
+}

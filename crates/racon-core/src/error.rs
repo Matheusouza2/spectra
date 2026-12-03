@@ -10,7 +10,7 @@ pub enum RaconError {
     Io(#[from] std::io::Error),
 
     // --- Validation Errors ---
-    #[error("Parsing failed ({format}): {reason}")]
+    #[error("Parsing failed ({format}{}): {reason}", location(*.line, *.col))]
     ParseError {
         format: String,
         reason: String,
@@ -44,4 +44,13 @@ pub enum RaconError {
 
     #[error("Data corruption: {component}")]
     DataCorruption { component: String },
+}
+
+/// `, line L, column C` for a parse error, or nothing when the position is unknown.
+fn location(line: Option<usize>, col: Option<usize>) -> String {
+    match (line, col) {
+        (Some(line), Some(col)) => format!(", line {line}, column {col}"),
+        (Some(line), None) => format!(", line {line}"),
+        _ => String::new(),
+    }
 }

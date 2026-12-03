@@ -146,7 +146,7 @@
 
 .welcome-start { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; padding-top: var(--space-8); }
 .welcome-start-title { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; color: var(--text-main); }
-.welcome-switch { display: inline-flex; align-self: flex-start; padding: 2px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.welcome-switch { display: inline-flex; flex-wrap: wrap; align-self: flex-start; padding: 2px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); }
 .welcome-switch button { padding: var(--space-2) var(--space-4); font-size: 0.875rem; font-weight: 500; color: var(--text-secondary); border-radius: var(--radius-sm); cursor: pointer; }
 .welcome-switch button.on { background: var(--bg-surface); color: var(--text-main); box-shadow: var(--shadow-sm); font-weight: 600; }
 .welcome-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -185,6 +185,46 @@
 }
 .welcome-parse-btn:hover:not(:disabled) { background: var(--accent-hover); }
 .welcome-parse-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.welcome-examples { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.welcome-examples li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-bottom: 1px solid var(--border-light);
+}
+.welcome-example-open {
+  grid-area: 1 / 1;
+  padding: var(--space-3) var(--space-2);
+  text-align: left;
+  color: var(--text-main);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.welcome-example-open:hover:not(:disabled) { background: var(--bg-elevated); color: var(--accent); }
+.welcome-example-open:disabled { cursor: wait; opacity: 0.6; }
+.welcome-example-preview {
+  grid-area: 1 / 2;
+  align-self: center;
+  padding: var(--space-2);
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.welcome-example-preview:hover, .welcome-example-preview[aria-expanded='true'] { color: var(--text-main); }
+.welcome-examples pre {
+  grid-column: 1 / -1;
+  margin: 0 0 var(--space-3);
+  max-height: 18rem;
+  overflow: auto;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font: 0.75rem/1.6 var(--font-mono);
+}
+.welcome-examples-status { margin-bottom: var(--space-2); color: var(--text-secondary); }
 
 /* ── Analysis screen ── */
 
@@ -368,6 +408,17 @@
   .content.welcome { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); padding: var(--space-8) var(--space-4); }
   .welcome-start, .welcome-intro { padding-top: 0; }
   .welcome-features li { grid-template-columns: 1fr; gap: 2px; }
+}
+
+/* Below this width the tabs and the file control no longer fit on one row:
+   the tabs would be clipped (they scroll without a scrollbar). Wrap instead. */
+@media (max-width: 1180px) {
+  .header { flex-wrap: wrap; height: auto; gap: 0 var(--space-3); }
+  .header-brand { padding-top: var(--space-2); padding-bottom: var(--space-2); }
+  .header-file-control { order: 4; width: 100%; padding-bottom: var(--space-2); }
+  .header-end { order: 2; }
+  .tabs { order: 3; width: calc(100% + var(--space-8)); margin: 0 calc(var(--space-4) * -1); padding: 0 var(--space-3); border-top: 1px solid var(--border-light); height: 40px; }
+  .tab-btn { min-height: 40px; }
 }
 
 @media (max-width: 760px) {
